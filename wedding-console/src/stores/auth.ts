@@ -27,6 +27,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLandlord = computed(() => account.value?.role === 'LANDLORD')
   const isLoggedIn = computed(() => Boolean(token.value))
+  /** 房东未选择具体域时处于「房东域」（管理空间） */
+  const inLandlordScope = computed(() => isLandlord.value && activeDomainId.value === null)
   const activeDomain = computed(
     () => domains.value.find((domain) => domain.id === activeDomainId.value) ?? null
   )
@@ -48,8 +50,22 @@ export const useAuthStore = defineStore('auth', () => {
     domains.value = session.domains ?? []
     const stored = activeDomainId.value
     const stillValid = stored != null && domains.value.some((domain) => domain.id === stored)
-    const fallback = session.activeDomainId ?? domains.value[0]?.id ?? null
-    setActiveDomain(stillValid ? stored : fallback)
+    const serverActive =
+      session.activeDomainId != null &&
+      domains.value.some((domain) => domain.id === session.activeDomainId)
+
+    let next: number | null
+    if (stillValid) {
+      next = stored
+    } else if (serverActive) {
+      next = session.activeDomainId ?? null
+    } else if (session.account.role === 'LANDLORD') {
+      // 房东没有指定域时回到房东域（管理空间）
+      next = null
+    } else {
+      next = domains.value[0]?.id ?? null
+    }
+    setActiveDomain(next)
   }
 
   async function login(username: string, password: string) {
@@ -101,6 +117,7 @@ export const useAuthStore = defineStore('auth', () => {
     activeDomain,
     displayName,
     isLandlord,
+    inLandlordScope,
     isLoggedIn,
     initialized,
     login,

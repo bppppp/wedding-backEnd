@@ -27,6 +27,7 @@ const form = reactive({
 const status = ref<DomainStatus>('ACTIVE')
 
 const canEditStatus = computed(() => auth.isLandlord)
+const landlordScope = computed(() => auth.inLandlordScope)
 const hasDomains = computed(() => auth.domains.length > 0)
 const readOnly = computed(
   () => Boolean(domain.value) && !auth.isLandlord && domain.value?.status !== 'ACTIVE'
@@ -115,6 +116,10 @@ async function copyKey() {
     ElMessage.warning('复制失败，请手动选择复制')
   }
 }
+
+function enterDomain(id: number) {
+  auth.setActiveDomain(id)
+}
 </script>
 
 <template>
@@ -127,10 +132,44 @@ async function copyKey() {
         </p>
         <p v-else>选择一个域后，在这里完善这对新人的婚礼信息。</p>
       </div>
-      <el-button v-if="auth.isLandlord" @click="router.push('/domains')">管理所有域</el-button>
+      <el-button v-if="auth.inLandlordScope" @click="router.push('/domains')">管理所有域</el-button>
     </div>
 
-    <article v-if="!hasDomains" class="panel">
+    <article v-if="landlordScope" class="panel">
+      <header class="panel__head">
+        <div>
+          <h3 class="panel__title">选择要配置的域</h3>
+          <p class="panel__desc">房东域是管理空间；选择一个租户域后，就能查看并配置它。</p>
+        </div>
+        <el-button @click="router.push('/domains')">管理所有域</el-button>
+      </header>
+      <div class="panel__body">
+        <div v-if="auth.domains.length" class="domain-picker">
+          <button
+            v-for="item in auth.domains"
+            :key="item.id"
+            type="button"
+            class="domain-card"
+            @click="enterDomain(item.id)"
+          >
+            <div class="domain-card__head">
+              <span class="domain-card__name">{{ item.name }}</span>
+              <el-tag :type="item.status === 'ACTIVE' ? 'success' : 'warning'" size="small">
+                {{ item.status === 'ACTIVE' ? '正常' : '停用' }}
+              </el-tag>
+            </div>
+            <p class="domain-card__couple">{{ coupleName(item) }}</p>
+            <p class="domain-card__meta mono">{{ item.domainKey }}</p>
+            <span class="domain-card__action">进入配置 →</span>
+          </button>
+        </div>
+        <el-empty v-else :image-size="76" description="还没有租户域">
+          <el-button type="primary" @click="router.push('/domains')">去创建组会</el-button>
+        </el-empty>
+      </div>
+    </article>
+
+    <article v-else-if="!hasDomains" class="panel">
       <div class="panel__body">
         <el-empty :image-size="84" description="当前账号还没有可访问的域">
           <el-button v-if="auth.isLandlord" type="primary" @click="router.push('/domains')">
@@ -298,6 +337,71 @@ async function copyKey() {
   align-items: start;
 }
 
+.domain-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.domain-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.domain-card:hover {
+  border-color: var(--sage);
+  box-shadow: 0 18px 38px -28px rgba(185, 60, 104, 0.55);
+  transform: translateY(-2px);
+}
+
+.domain-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.domain-card__name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.domain-card__couple {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.domain-card__meta {
+  margin: 0;
+  color: var(--muted);
+}
+
+.domain-card__action {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--sage-deep);
+}
+
+@media (max-width: 960px) {
+  .domain-picker {
+    grid-template-columns: 1fr;
+  }
+}
+
 .side {
   display: flex;
   flex-direction: column;
@@ -309,9 +413,9 @@ async function copyKey() {
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  background: #fbf7f5;
-  border: 1px solid #f2eae6;
-  border-radius: 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 .meta__row {

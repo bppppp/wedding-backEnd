@@ -23,6 +23,7 @@ DOMAIN_NAME = "E2E 测试组会"
 TENANT_USER = "e2e-couple"
 TENANT_PASSWORD = "e2e12345"
 EXTRA_USER = "e2e-account"
+GUEST_NAME = "端到端宾客"
 ADMIN_USER = "bppppp"
 ADMIN_PASSWORD = "bpppppwedding"
 
@@ -98,7 +99,8 @@ def run() -> int:
         page.on(
             "console",
             lambda msg: errors.append(f"console.{msg.type}: {msg.text}")
-            if msg.type == "error" and "favicon" not in msg.text
+            # 重名用例会故意触发 409，浏览器会把它记成一条网络错误
+            if msg.type == "error" and "favicon" not in msg.text and "status of 409" not in msg.text
             else None,
         )
         page.on("pageerror", lambda err: errors.append(f"pageerror: {err}"))
@@ -116,6 +118,11 @@ def run() -> int:
         expect(page).to_have_url(re.compile(r"/login"))
         login(page, ADMIN_USER, ADMIN_PASSWORD)
         expect(page.locator(".hero h2")).to_contain_text("房东")
+        # 默认落在房东域：有管理菜单，没有租户域的宾客名单
+        expect(page.locator(".domain-trigger__name")).to_have_text("房东域")
+        expect(page.get_by_role("link", name="域管理")).to_be_visible()
+        expect(page.get_by_role("link", name="账号管理")).to_be_visible()
+        expect(page.get_by_role("link", name="宾客名单")).to_have_count(0)
 
         # 2. 新建组会并开通新人账号
         step("新建组会并开通新人账号")
@@ -133,11 +140,14 @@ def run() -> int:
         expect(page.locator(".el-message--success").last).to_contain_text("已开启")
         expect(page.get_by_role("cell", name=re.compile(DOMAIN_NAME))).to_be_visible()
 
-        # 3. 右上角切域
+        # 3. 右上角切域：切到租户域后只剩租户能力
         step("右上角切换到新域")
         page.locator(".domain-trigger").click()
         page.locator(".domain-menu .el-dropdown-menu__item").filter(has_text=DOMAIN_NAME).click()
         expect(page.locator(".domain-trigger__name")).to_have_text(DOMAIN_NAME)
+        expect(page.get_by_role("link", name="域管理")).to_have_count(0)
+        expect(page.get_by_role("link", name="账号管理")).to_have_count(0)
+        expect(page.get_by_role("link", name="宾客名单")).to_be_visible()
 
         # 4. 域配置
         step("进入域配置并保存")
@@ -148,7 +158,50 @@ def run() -> int:
         page.get_by_role("button", name="保存配置").click()
         expect(page.locator(".el-message--success").last).to_contain_text("已保存")
 
-        # 5. 新建账号并授权已有域
+        # 5. 宾客白名单：新增、重名拦截、编辑、移除
+        step("维护宾客白名单")
+        page.get_by_role("link", name="宾客名单").click()
+        page.wait_for_url("**/domain/guests")
+        page.get_by_role("button", name="新增宾客").click()
+        dialog = page.locator(".el-dialog").filter(has_text="新增宾客")
+        dialog.get_by_placeholder("例如：王小明").fill(GUEST_NAME)
+        dialog.get_by_placeholder("选填，用于联系").fill("13800000000")
+        dialog.get_by_placeholder("选填，例如：大学同学").fill("端到端测试")
+        dialog.get_by_role("button", name="确定").click()
+        expect(page.get_by_role("cell", name=re.compile(GUEST_NAME))).to_be_visible()
+
+        # 姓名是 key：重复添加被拒绝
+        page.get_by_role("button", name="新增宾客").click()
+        dialog = page.locator(".el-dialog").filter(has_text="新增宾客")
+        dialog.get_by_placeholder("例如：王小明").fill(GUEST_NAME)
+        dialog.get_by_role("button", name="确定").click()
+        expect(page.locator(".el-message--error").last).to_contain_text("不能重复")
+        dialog.get_by_role("button", name="取消").click()
+
+        # 编辑改名
+        row = page.locator(".el-table__row").filter(has_text=GUEST_NAME).first
+        row.get_by_role("button", name="编辑").click()
+        dialog = page.locator(".el-dialog").filter(has_text="编辑宾客")
+        dialog.get_by_placeholder("例如：王小明").fill(GUEST_NAME + "-改")
+        dialog.get_by_role("button", name="确定").click()
+        expect(page.get_by_role("cell", name=re.compile(GUEST_NAME + "-改"))).to_be_visible()
+
+        # 移除后名单为空
+        row = page.locator(".el-table__row").filter(has_text=GUEST_NAME + "-改").first
+        row.get_by_role("button", name="移除").click()
+        page.locator(".el-message-box").get_by_role("button", name="移除").click()
+        page.wait_for_timeout(600)
+        expect(page.get_by_role("cell", name=re.compile(GUEST_NAME + "-改"))).to_have_count(0)
+
+        # 6. 切回房东域，恢复管理能力后再建账号
+        step("切回房东域")
+        page.locator(".domain-trigger").click()
+        page.locator(".domain-menu .el-dropdown-menu__item").filter(has_text="房东域").click()
+        expect(page.locator(".domain-trigger__name")).to_have_text("房东域")
+        expect(page.get_by_role("link", name="域管理")).to_be_visible()
+        expect(page.get_by_role("link", name="账号管理")).to_be_visible()
+
+        # 7. 新建账号并授权已有域
         step("新建账号并选择有效域")
         page.get_by_role("link", name="账号管理").click()
         page.wait_for_url("**/accounts")
@@ -158,7 +211,8 @@ def run() -> int:
         dialog.get_by_placeholder("至少 6 位").fill("e2e12345")
         dialog.get_by_placeholder("留空则与登录名一致").fill("E2E 授权账号")
         dialog.locator(".el-select__wrapper").first.click()
-        page.locator(".el-select-dropdown__item").filter(has_text="张伟 & 李娜 的婚礼").click()
+        # 不依赖具体域名：点当前展开下拉里的第一个可见域
+        page.locator(".el-select-dropdown:visible .el-select-dropdown__item").first.click()
         page.keyboard.press("Escape")
         dialog.get_by_role("button", name="创建账号").click()
         expect(page.locator(".el-message--success").last).to_contain_text("账号已创建")

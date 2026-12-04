@@ -477,9 +477,9 @@ function enterDomain(row: DomainView) {
 .tenant-block {
   padding: 16px 18px;
   margin-top: 4px;
-  background: #fbf6f4;
-  border: 1px solid #f1e7e3;
-  border-radius: 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
 }
 
 .tenant-block__head {

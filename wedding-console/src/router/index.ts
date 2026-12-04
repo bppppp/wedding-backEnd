@@ -7,6 +7,7 @@ declare module 'vue-router' {
     title?: string
     public?: boolean
     landlordOnly?: boolean
+    tenantOnly?: boolean
   }
 }
 
@@ -47,6 +48,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '域配置' }
       },
       {
+        path: 'domain/guests',
+        name: 'domain-guests',
+        component: () => import('@/views/GuestListView.vue'),
+        meta: { title: '宾客名单', tenantOnly: true }
+      },
+      {
         path: 'profile',
         name: 'profile',
         component: () => import('@/views/ProfileView.vue'),
@@ -81,8 +88,19 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  if (to.meta.landlordOnly && !auth.isLandlord) {
-    ElMessage.warning('该页面仅房东账号可用')
+  if (to.meta.landlordOnly) {
+    if (!auth.isLandlord) {
+      ElMessage.warning('该页面仅房东账号可用')
+      return { name: 'dashboard' }
+    }
+    // 管理类页面只属于房东域；若当前在某个租户域，先切回房东域
+    if (auth.activeDomainId != null) {
+      auth.setActiveDomain(null)
+    }
+  }
+
+  if (to.meta.tenantOnly && auth.activeDomainId == null) {
+    ElMessage.warning('请先在右上角切换到一个租户域')
     return { name: 'dashboard' }
   }
   return true

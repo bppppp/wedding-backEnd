@@ -57,6 +57,23 @@ export interface PageResult<T> {
   size: number
 }
 
+/** 域宾客白名单：姓名在域内唯一，作为名单的 key。 */
+export interface GuestView {
+  id: number
+  domainId: number
+  name: string
+  phone?: string | null
+  remark?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface GuestPayload {
+  name: string
+  phone?: string
+  remark?: string
+}
+
 export interface LoginPayload {
   username: string
   password: string

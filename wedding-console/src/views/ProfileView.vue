@@ -187,7 +187,8 @@ async function logout() {
 .avatar {
   font-size: 24px;
   color: #fff;
-  background: linear-gradient(135deg, #c9627a, #8f374b);
+  background: var(--olive);
+  box-shadow: inset 0 0 0 1px rgba(166, 135, 91, 0.6);
 }
 
 .profile-head__text h3 {
@@ -247,15 +248,15 @@ async function logout() {
   padding: 5px 12px;
   font-size: 12px;
   color: var(--ink-soft);
-  background: #fbf7f5;
+  background: var(--paper-2);
   border: 1px solid var(--line);
   border-radius: 999px;
 }
 
 .domain-pill.is-active {
-  color: var(--brand);
-  background: var(--brand-soft);
-  border-color: #eed6dd;
+  color: var(--sage-deep);
+  background: var(--sage-soft);
+  border-color: var(--sage);
 }
 
 @media (max-width: 1080px) {

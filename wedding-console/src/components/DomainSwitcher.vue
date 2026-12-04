@@ -5,9 +5,18 @@ import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 
-const currentName = computed(() => auth.activeDomain?.name ?? '暂无可用域')
+const currentName = computed(() => {
+  if (auth.activeDomain) {
+    return auth.activeDomain.name
+  }
+  return auth.isLandlord ? '房东域' : '暂无可用域'
+})
 
 function onCommand(id: number) {
+  if (id === 0) {
+    auth.setActiveDomain(null)
+    return
+  }
   if (id !== auth.activeDomainId) {
     auth.setActiveDomain(id)
   }
@@ -15,7 +24,11 @@ function onCommand(id: number) {
 </script>
 
 <template>
-  <el-dropdown trigger="click" :disabled="!auth.domains.length" @command="onCommand">
+  <el-dropdown
+    trigger="click"
+    :disabled="!auth.domains.length && !auth.isLandlord"
+    @command="onCommand"
+  >
     <button class="domain-trigger" type="button">
       <el-icon class="domain-trigger__icon"><Switch /></el-icon>
       <span class="domain-trigger__text">
@@ -27,9 +40,26 @@ function onCommand(id: number) {
     <template #dropdown>
       <el-dropdown-menu class="domain-menu">
         <el-dropdown-item
-          v-for="domain in auth.domains"
+          v-if="auth.isLandlord"
+          :command="0"
+          :class="{ 'is-current': auth.activeDomainId === null }"
+        >
+          <div class="domain-menu__item">
+            <span class="domain-menu__name">
+              房东域
+              <el-tag size="small" type="warning" effect="plain">管理</el-tag>
+            </span>
+            <span class="domain-menu__key">全部域 · 管理空间</span>
+          </div>
+          <el-icon v-if="auth.activeDomainId === null" class="domain-menu__check">
+            <Check />
+          </el-icon>
+        </el-dropdown-item>
+        <el-dropdown-item
+          v-for="(domain, index) in auth.domains"
           :key="domain.id"
           :command="domain.id"
+          :divided="auth.isLandlord && index === 0"
           :class="{ 'is-current': domain.id === auth.activeDomainId }"
         >
           <div class="domain-menu__item">
@@ -43,7 +73,9 @@ function onCommand(id: number) {
             <Check />
           </el-icon>
         </el-dropdown-item>
-        <div v-if="!auth.domains.length" class="domain-menu__empty">还没有可访问的域</div>
+        <div v-if="!auth.domains.length && !auth.isLandlord" class="domain-menu__empty">
+          还没有可访问的域
+        </div>
       </el-dropdown-menu>
     </template>
   </el-dropdown>
@@ -58,20 +90,19 @@ function onCommand(id: number) {
   max-width: 300px;
   padding: 7px 12px;
   cursor: pointer;
-  background: #fffdfc;
+  background: transparent;
   border: 1px solid var(--line);
-  border-radius: 11px;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  border-radius: 3px;
+  transition: border-color 0.2s ease;
 }
 
 .domain-trigger:hover {
-  border-color: #e2cbd2;
-  box-shadow: 0 6px 20px -14px rgba(36, 31, 33, 0.5);
+  border-color: var(--sage);
 }
 
 .domain-trigger__icon {
   flex: none;
-  color: var(--brand);
+  color: var(--sage);
 }
 
 .domain-trigger__text {
@@ -84,16 +115,17 @@ function onCommand(id: number) {
 }
 
 .domain-trigger__label {
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
 .domain-trigger__name {
   max-width: 100%;
   overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ink);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -101,7 +133,7 @@ function onCommand(id: number) {
 
 .domain-trigger__arrow {
   flex: none;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
 }
 </style>
@@ -109,7 +141,7 @@ function onCommand(id: number) {
 <style>
 .domain-menu {
   min-width: 260px;
-  padding: 6px;
+  padding: 5px;
 }
 
 .domain-menu .el-dropdown-menu__item {
@@ -118,18 +150,18 @@ function onCommand(id: number) {
   justify-content: space-between;
   gap: 10px;
   padding: 9px 10px;
-  border-radius: 8px;
+  border-radius: 3px;
 }
 
 .domain-menu .el-dropdown-menu__item.is-current {
-  background: var(--brand-soft);
+  background: var(--sage-soft);
 }
 
 .domain-menu__item {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .domain-menu__name {
@@ -146,12 +178,12 @@ function onCommand(id: number) {
 
 .domain-menu__key {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
 }
 
 .domain-menu__check {
-  color: var(--brand);
+  color: var(--sage-deep);
 }
 
 .domain-menu__empty {

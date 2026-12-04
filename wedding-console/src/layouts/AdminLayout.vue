@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -8,6 +8,7 @@ import {
   Grid,
   HomeFilled,
   Setting,
+  Tickets,
   User,
   UserFilled
 } from '@element-plus/icons-vue'
@@ -18,15 +19,27 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
+/**
+ * 菜单由「当前所在域」决定：
+ * - 房东域（房东未选具体域）：管理能力（域管理 / 账号管理）
+ * - 租户域：只保留该域内的能力（域配置 / 宾客名单）
+ */
 const menu = computed(() => {
-  const items = [{ path: '/dashboard', title: '概览', icon: HomeFilled }]
-  if (auth.isLandlord) {
-    items.push({ path: '/domains', title: '域管理', icon: Grid })
-    items.push({ path: '/accounts', title: '账号管理', icon: User })
+  if (auth.inLandlordScope) {
+    return [
+      { path: '/dashboard', title: '概览', icon: HomeFilled },
+      { path: '/domains', title: '域管理', icon: Grid },
+      { path: '/accounts', title: '账号管理', icon: User },
+      { path: '/domain/settings', title: '域配置', icon: Setting },
+      { path: '/profile', title: '个人中心', icon: UserFilled }
+    ]
   }
-  items.push({ path: '/domain/settings', title: '域配置', icon: Setting })
-  items.push({ path: '/profile', title: '个人中心', icon: UserFilled })
-  return items
+  return [
+    { path: '/dashboard', title: '概览', icon: HomeFilled },
+    { path: '/domain/settings', title: '域配置', icon: Setting },
+    { path: '/domain/guests', title: '宾客名单', icon: Tickets },
+    { path: '/profile', title: '个人中心', icon: UserFilled }
+  ]
 })
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? 'Wedding Console')
@@ -35,6 +48,19 @@ const initials = computed(() => (auth.displayName || 'W').slice(0, 1).toUpperCas
 function isActive(path: string) {
   return route.path === path || (path !== '/dashboard' && route.path.startsWith(`${path}/`))
 }
+
+// 域切换后，若当前页面在新域下不可见，则回到概览
+watch(
+  () => auth.activeDomainId,
+  (domainId) => {
+    if (domainId != null && route.meta.landlordOnly) {
+      router.replace('/dashboard')
+    }
+    if (domainId == null && route.meta.tenantOnly) {
+      router.replace('/dashboard')
+    }
+  }
+)
 
 async function handleCommand(command: string) {
   if (command === 'profile') {
@@ -130,7 +156,7 @@ async function handleCommand(command: string) {
 .admin-shell {
   display: flex;
   min-height: 100vh;
-  background: var(--bg);
+  background: var(--paper);
 }
 
 .sidebar {
@@ -141,120 +167,125 @@ async function handleCommand(command: string) {
   flex-direction: column;
   width: 248px;
   height: 100vh;
-  color: #efe7e4;
-  background: linear-gradient(180deg, #272123 0%, #1c1819 100%);
+  overflow: hidden;
+  color: var(--ink);
+  background: #fbf9f3;
+  border-right: 1px solid var(--line);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 26px 24px 22px;
+  gap: 13px;
+  padding: 28px 0 22px;
+  margin: 0 22px;
+  border-bottom: 1px solid var(--line);
 }
 
 .brand-mark {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   place-items: center;
   font-family: var(--font-display);
-  font-size: 20px;
-  color: #fff;
-  background: linear-gradient(135deg, #c9627a, #9c3f55);
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--brass-deep);
+  background: transparent;
+  border: 1px solid var(--brass);
+  border-radius: 2px;
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .brand-text strong {
   font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ink);
 }
 
 .brand-text span {
-  font-size: 10px;
-  letter-spacing: 0.3em;
+  font-size: 9px;
+  letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: rgba(239, 231, 228, 0.52);
+  color: var(--muted);
 }
 
 .nav {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 14px;
+  gap: 2px;
+  padding: 18px 14px;
 }
 
 .nav-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   padding: 10px 12px;
-  font-size: 13.5px;
-  color: rgba(239, 231, 228, 0.66);
-  border-radius: 10px;
-  transition: background 0.18s ease, color 0.18s ease;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  border-radius: 2px;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .nav-item:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--sage-deep);
+  background: var(--paper-2);
 }
 
 .nav-item.active {
-  color: #fff;
-  background: rgba(201, 98, 122, 0.18);
+  color: var(--sage-deep);
+  background: var(--sage-soft);
 }
 
 .nav-item.active::before {
   position: absolute;
-  left: -14px;
+  left: 0;
   top: 50%;
-  width: 3px;
-  height: 18px;
+  width: 2px;
+  height: 16px;
   content: "";
-  background: #c9627a;
-  border-radius: 0 3px 3px 0;
+  background: var(--sage);
   transform: translateY(-50%);
 }
 
 .nav-item .el-icon {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .sidebar-foot {
-  padding: 16px;
+  padding: 0 22px 22px;
 }
 
 .role-card {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  gap: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
 .role-label {
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
+  font-size: 9px;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(239, 231, 228, 0.5);
+  color: var(--muted);
 }
 
 .role-name {
   font-size: 13px;
-  color: #fff;
+  color: var(--ink);
 }
 
 .main {
@@ -272,35 +303,37 @@ async function handleCommand(command: string) {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  height: 72px;
-  padding: 0 28px;
-  background: rgba(255, 253, 252, 0.88);
+  height: 68px;
+  padding: 0 32px;
+  background: rgba(244, 241, 234, 0.9);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
 }
 
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   min-width: 0;
 }
 
 .crumb {
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   color: var(--muted);
   white-space: nowrap;
 }
 
 .crumb-sep {
-  font-size: 9px;
-  color: #c9bdb8;
+  font-size: 8px;
+  color: var(--line-strong);
 }
 
 .crumb-current {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -308,12 +341,12 @@ async function handleCommand(command: string) {
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
 }
 
 .divider {
   width: 1px;
-  height: 26px;
+  height: 24px;
   background: var(--line);
 }
 
@@ -325,45 +358,46 @@ async function handleCommand(command: string) {
   cursor: pointer;
   background: transparent;
   border: 0;
-  border-radius: 10px;
+  border-radius: 4px;
   transition: background 0.18s ease;
 }
 
 .user-button:hover {
-  background: #f7f1ee;
+  background: rgba(75, 86, 69, 0.06);
 }
 
 .user-avatar {
-  font-size: 13px;
-  color: #fff;
-  background: linear-gradient(135deg, #c9627a, #8f374b);
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--cream);
+  background: var(--olive);
 }
 
 .user-meta {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .user-meta strong {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ink);
 }
 
 .user-meta span {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
 }
 
 .user-arrow {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
 }
 
 .content {
-  padding: 24px 28px 44px;
+  padding: 28px 32px 48px;
 }
 
 @media (max-width: 1080px) {
@@ -404,7 +438,6 @@ async function handleCommand(command: string) {
     flex-wrap: wrap;
   }
 
-  .domain-chip,
   .user-meta {
     display: none;
   }

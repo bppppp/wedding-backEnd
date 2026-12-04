@@ -137,7 +137,9 @@ async function submit() {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(420px, 0.95fr);
   min-height: 100vh;
-  background: #f6f2f0;
+  background:
+    radial-gradient(900px 520px at 100% 0%, #efe9dc 0%, transparent 58%),
+    var(--paper);
 }
 
 .login__brand {
@@ -148,28 +150,46 @@ async function submit() {
   gap: 40px;
   padding: 52px 60px;
   overflow: hidden;
-  color: #f7efec;
-  background: radial-gradient(120% 120% at 12% 8%, #3b2b2e 0%, #241d1f 46%, #161112 100%);
+  color: var(--cream);
+  background:
+    radial-gradient(700px 500px at 88% 112%, rgba(166, 135, 91, 0.16), transparent 62%),
+    linear-gradient(160deg, #333a2d 0%, #2c3227 55%, #252b21 100%);
+}
+
+.login__brand::before {
+  position: absolute;
+  top: -150px;
+  right: -150px;
+  width: 460px;
+  height: 640px;
+  pointer-events: none;
+  content: "";
+  border: 1px solid rgba(245, 240, 229, 0.12);
+  border-radius: 50% 50% 0 0;
+  transform: rotate(12deg);
 }
 
 .brand-top {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
-  z-index: 1;
+  gap: 14px;
 }
 
 .brand-mark {
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   place-items: center;
   font-family: var(--font-display);
-  font-size: 21px;
-  color: #fff;
-  background: linear-gradient(135deg, #c9627a, #9c3f55);
-  border-radius: 13px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--brass);
+  background: transparent;
+  border: 1px solid rgba(166, 135, 91, 0.78);
+  border-radius: 2px;
 }
 
 .brand-name {
@@ -180,16 +200,17 @@ async function submit() {
 
 .brand-name strong {
   font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: var(--cream);
 }
 
 .brand-name span {
-  font-size: 10px;
-  letter-spacing: 0.32em;
+  font-size: 8.5px;
+  letter-spacing: 0.38em;
   text-transform: uppercase;
-  color: rgba(247, 239, 236, 0.55);
+  color: rgba(245, 240, 229, 0.55);
 }
 
 .brand-copy {
@@ -199,26 +220,27 @@ async function submit() {
 }
 
 .brand-eyebrow {
-  margin: 0 0 18px;
-  font-size: 11px;
-  letter-spacing: 0.32em;
-  color: rgba(247, 239, 236, 0.45);
+  margin: 0 0 20px;
+  font-size: 10px;
+  letter-spacing: 0.34em;
+  color: var(--brass);
 }
 
 .brand-copy h1 {
   margin: 0;
-  font-size: clamp(32px, 3.4vw, 46px);
-  font-weight: 600;
-  line-height: 1.38;
-  letter-spacing: 0.02em;
+  font-size: clamp(32px, 3.5vw, 44px);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.07em;
+  color: var(--cream);
 }
 
 .brand-desc {
-  max-width: 460px;
-  margin: 22px 0 0;
-  font-size: 14px;
-  line-height: 1.9;
-  color: rgba(247, 239, 236, 0.62);
+  max-width: 440px;
+  margin: 24px 0 0;
+  font-size: 13.5px;
+  line-height: 1.95;
+  color: rgba(245, 240, 229, 0.62);
 }
 
 .brand-points {
@@ -226,7 +248,7 @@ async function submit() {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   padding: 0;
   margin: 0;
   list-style: none;
@@ -235,22 +257,23 @@ async function submit() {
 .brand-points li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  color: rgba(247, 239, 236, 0.72);
+  gap: 14px;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: rgba(245, 240, 229, 0.72);
 }
 
 .brand-points em {
   display: grid;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   place-items: center;
   font-family: var(--font-display);
   font-size: 11px;
   font-style: normal;
-  color: #e7c9a6;
-  border: 1px solid rgba(231, 201, 166, 0.35);
-  border-radius: 999px;
+  color: var(--brass);
+  border: 1px solid rgba(166, 135, 91, 0.5);
+  border-radius: 50%;
 }
 
 .brand-rings {
@@ -267,7 +290,7 @@ async function submit() {
   top: 50%;
   left: 50%;
   display: block;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(245, 240, 229, 0.07);
   border-radius: 50%;
   transform: translate(-50%, -50%);
 }
@@ -275,7 +298,7 @@ async function submit() {
 .brand-rings i:nth-child(1) {
   width: 280px;
   height: 280px;
-  background: radial-gradient(circle, rgba(201, 98, 122, 0.14), transparent 70%);
+  background: radial-gradient(circle, rgba(166, 135, 91, 0.12), transparent 70%);
 }
 
 .brand-rings i:nth-child(2) {
@@ -286,7 +309,7 @@ async function submit() {
 .brand-rings i:nth-child(3) {
   width: 620px;
   height: 620px;
-  border-color: rgba(255, 255, 255, 0.045);
+  border-color: rgba(245, 240, 229, 0.045);
 }
 
 .login__form {
@@ -300,51 +323,54 @@ async function submit() {
 
 .form-card {
   width: 100%;
-  max-width: 400px;
-  padding: 40px 36px 32px;
+  max-width: 390px;
+  padding: 42px 38px 32px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: 8px;
   box-shadow: var(--shadow-md);
 }
 
 .form-eyebrow {
-  margin: 0 0 10px;
-  font-size: 10px;
-  letter-spacing: 0.3em;
-  color: var(--gold);
+  margin: 0 0 12px;
+  font-size: 9.5px;
+  letter-spacing: 0.32em;
+  color: var(--brass);
 }
 
 .form-card h2 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--ink);
 }
 
 .form-sub {
-  margin: 8px 0 26px;
-  font-size: 13px;
+  margin: 10px 0 28px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
 .submit {
   width: 100%;
   margin-top: 6px;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.24em;
 }
 
 .demo {
   padding-top: 22px;
-  margin-top: 26px;
-  border-top: 1px dashed var(--line);
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
 }
 
 .demo__label {
   display: block;
-  margin-bottom: 10px;
-  font-size: 11px;
+  margin-bottom: 12px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
   color: var(--muted);
+  text-transform: uppercase;
 }
 
 .demo__chips {
@@ -362,26 +388,26 @@ async function submit() {
   color: var(--ink-soft);
   text-align: left;
   cursor: pointer;
-  background: #fbf7f5;
+  background: transparent;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  transition: border-color 0.18s ease, background 0.18s ease;
+  border-radius: 3px;
+  transition: background 0.18s ease, border-color 0.18s ease;
 }
 
 .demo__chip:hover {
-  background: var(--brand-soft);
-  border-color: #e7cdd4;
+  background: var(--sage-soft);
+  border-color: var(--line-strong);
 }
 
 .demo__chip strong {
-  color: var(--brand);
+  color: var(--sage-deep);
   font-weight: 600;
 }
 
 .foot {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: #a99ea2;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
 }
 
 @media (max-width: 960px) {

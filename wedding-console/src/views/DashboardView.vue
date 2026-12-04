@@ -22,22 +22,26 @@ const greeting = computed(() => {
   return '晚上好'
 })
 
+const scopedView = computed(() => auth.isLandlord && auth.activeDomainId != null)
+
 const stats = computed(() => {
   const data = summary.value
   if (!data) {
     return []
   }
+  // 选定具体域后，概览只展示当前域（后端也按域返回）
+  const domainLabel = auth.inLandlordScope ? '域总数' : '当前域'
   const items = [
     {
       key: 'domain',
-      label: auth.isLandlord ? '域总数' : '我的域',
+      label: domainLabel,
       value: data.domainTotal,
       icon: Grid,
       tone: 'rose'
     },
     { key: 'active', label: '正常域', value: data.activeDomainTotal, icon: CircleCheck, tone: 'green' }
   ]
-  if (auth.isLandlord) {
+  if (auth.inLandlordScope) {
     items.push({
       key: 'account',
       label: '账号总数',
@@ -85,30 +89,30 @@ function enterDomain(domain: DomainView) {
   <div class="page">
     <section class="hero">
       <div class="hero__text">
-        <p class="hero__eyebrow">{{ auth.isLandlord ? 'LANDLORD CONSOLE' : 'TENANT SPACE' }}</p>
+        <p class="hero__eyebrow">{{ auth.inLandlordScope ? 'LANDLORD CONSOLE' : 'TENANT SPACE' }}</p>
         <h2>{{ greeting }}，{{ auth.displayName }}</h2>
         <p class="hero__desc">
           {{
-            auth.isLandlord
+            auth.inLandlordScope
               ? '你正在以房东身份管理所有组会与域，右上角切换后即可进入任意新人的空间。'
-              : '这里是属于你们的婚礼域，可以在这里完善新人信息与婚礼安排。'
+              : scopedView
+                ? '你正在以房东身份查看这个域的视角，看到的与这对新人一致。'
+                : '这里是属于你们的婚礼域，可以在这里完善新人信息与婚礼安排。'
           }}
         </p>
         <div class="hero__actions">
-          <el-button
-            v-if="auth.isLandlord"
-            type="primary"
-            :icon="Plus"
-            @click="router.push('/domains')"
-          >
-            新建组会
-          </el-button>
-          <el-button v-else type="primary" @click="router.push('/domain/settings')">
-            去配置我的域
-          </el-button>
-          <el-button v-if="auth.isLandlord" class="ghost" @click="router.push('/accounts')">
-            管理账号
-          </el-button>
+          <template v-if="auth.inLandlordScope">
+            <el-button type="primary" :icon="Plus" @click="router.push('/domains')">
+              新建组会
+            </el-button>
+            <el-button class="ghost" @click="router.push('/accounts')">管理账号</el-button>
+          </template>
+          <template v-else>
+            <el-button type="primary" @click="router.push('/domain/settings')">
+              {{ scopedView ? '去配置这个域' : '去配置我的域' }}
+            </el-button>
+            <el-button class="ghost" @click="router.push('/domain/guests')">宾客名单</el-button>
+          </template>
         </div>
       </div>
       <div class="hero__seal" aria-hidden="true">
@@ -118,7 +122,12 @@ function enterDomain(domain: DomainView) {
     </section>
 
     <section v-if="stats.length" class="stats">
-      <article v-for="item in stats" :key="item.key" class="stat" :class="`stat--${item.tone}`">
+      <article
+        v-for="item in stats"
+        :key="item.key"
+        class="stat"
+        :class="[`stat--${item.tone}`, { 'stat--wide': stats.length === 2 }]"
+      >
         <div class="stat__icon">
           <el-icon><component :is="item.icon" /></el-icon>
         </div>
@@ -136,7 +145,7 @@ function enterDomain(domain: DomainView) {
             <h3 class="panel__title">最近的组会</h3>
             <p class="panel__desc">一个组会 = 一个域 = 一对新人</p>
           </div>
-          <el-button v-if="auth.isLandlord" text type="primary" @click="router.push('/domains')">
+          <el-button v-if="auth.inLandlordScope" text type="primary" @click="router.push('/domains')">
             查看全部
           </el-button>
         </header>
@@ -166,9 +175,6 @@ function enterDomain(domain: DomainView) {
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="创建时间" width="150">
-              <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-            </el-table-column>
           </el-table>
           <el-empty v-else-if="!loading" :image-size="76" description="还没有组会">
             <el-button v-if="auth.isLandlord" type="primary" plain @click="router.push('/domains')">
@@ -181,8 +187,10 @@ function enterDomain(domain: DomainView) {
       <article class="panel">
         <header class="panel__head">
           <div>
-            <h3 class="panel__title">当前域</h3>
-            <p class="panel__desc">右上角可随时切换</p>
+            <h3 class="panel__title">{{ auth.inLandlordScope ? '当前空间' : '当前域' }}</h3>
+            <p class="panel__desc">
+              {{ auth.inLandlordScope ? '房东域 · 全部域' : '右上角可随时切换' }}
+            </p>
           </div>
         </header>
         <div v-if="currentDomain" class="panel__body current">
@@ -216,6 +224,27 @@ function enterDomain(domain: DomainView) {
             进入域配置
           </el-button>
         </div>
+        <div v-else-if="auth.inLandlordScope" class="panel__body current">
+          <p class="current__name">房东域</p>
+          <p class="current__key mono">全部域 · 管理空间</p>
+          <div class="current__rows">
+            <div class="current__row">
+              <span>域总数</span>
+              <strong>{{ summary?.domainTotal ?? 0 }}</strong>
+            </div>
+            <div class="current__row">
+              <span>账号总数</span>
+              <strong>{{ summary?.accountTotal ?? 0 }}</strong>
+            </div>
+            <div class="current__row">
+              <span>租户数</span>
+              <strong>{{ summary?.tenantTotal ?? 0 }}</strong>
+            </div>
+          </div>
+          <el-button type="primary" plain class="current__action" @click="router.push('/domains')">
+            进入域管理
+          </el-button>
+        </div>
         <div v-else class="panel__body">
           <el-empty :image-size="70" description="暂无可访问的域" />
         </div>
@@ -229,24 +258,22 @@ function enterDomain(domain: DomainView) {
   position: relative;
   display: flex;
   justify-content: space-between;
-  gap: 24px;
-  padding: 34px 38px;
+  gap: 32px;
+  padding: 42px 46px;
   overflow: hidden;
-  color: #f8f1ee;
-  background: linear-gradient(118deg, #2a2225 0%, #3a2b2f 58%, #4a3037 100%);
-  border-radius: 20px;
-  box-shadow: var(--shadow-md);
+  color: var(--ink);
+  background: linear-gradient(120deg, #fffdf8 0%, #f8f5ec 100%);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
 }
 
-.hero::after {
+.hero::before {
   position: absolute;
-  right: -70px;
-  bottom: -130px;
-  width: 340px;
-  height: 340px;
+  inset: 12px;
+  pointer-events: none;
   content: "";
-  background: radial-gradient(circle, rgba(201, 98, 122, 0.34), transparent 66%);
-  border-radius: 50%;
+  border: 1px solid rgba(166, 135, 91, 0.22);
 }
 
 .hero__text {
@@ -256,43 +283,46 @@ function enterDomain(domain: DomainView) {
 }
 
 .hero__eyebrow {
-  margin: 0 0 12px;
-  font-size: 10px;
-  letter-spacing: 0.3em;
-  color: rgba(248, 241, 238, 0.45);
+  margin: 0 0 14px;
+  font-size: 9.5px;
+  letter-spacing: 0.34em;
+  color: var(--brass-deep);
 }
 
 .hero h2 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  color: var(--ink);
 }
 
 .hero__desc {
-  max-width: 560px;
-  margin: 14px 0 0;
-  font-size: 13.5px;
-  line-height: 1.8;
-  color: rgba(248, 241, 238, 0.62);
+  max-width: 540px;
+  margin: 16px 0 0;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--muted);
 }
 
 .hero__actions {
   display: flex;
-  gap: 10px;
-  margin-top: 24px;
+  gap: 12px;
+  margin-top: 26px;
 }
 
 .hero__actions :deep(.el-button.ghost) {
-  color: #f0dfd9;
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--ink-soft);
+  background: transparent;
+  border-color: var(--line-strong);
+  box-shadow: none;
+  letter-spacing: 0.04em;
 }
 
 .hero__actions :deep(.el-button.ghost:hover) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.28);
+  color: var(--sage-deep);
+  border-color: var(--sage);
+  background: var(--sage-mist);
 }
 
 .hero__seal {
@@ -303,24 +333,25 @@ function enterDomain(domain: DomainView) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 96px;
-  height: 96px;
-  border: 1px solid rgba(231, 201, 166, 0.3);
+  width: 94px;
+  height: 94px;
+  border: 1px solid rgba(166, 135, 91, 0.5);
   border-radius: 50%;
+  box-shadow: inset 0 0 0 4px var(--panel), inset 0 0 0 5px rgba(166, 135, 91, 0.18);
 }
 
 .hero__seal span {
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: 32px;
   line-height: 1;
-  color: #e7c9a6;
+  color: var(--brass-deep);
 }
 
 .hero__seal small {
   margin-top: 6px;
-  font-size: 8px;
-  letter-spacing: 0.24em;
-  color: rgba(231, 201, 166, 0.6);
+  font-size: 7.5px;
+  letter-spacing: 0.26em;
+  color: var(--muted);
 }
 
 .stats {
@@ -331,56 +362,62 @@ function enterDomain(domain: DomainView) {
 
 .stat {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
+  justify-content: space-between;
   gap: 14px;
   padding: 20px 22px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 8px;
   box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s ease;
+}
+
+.stat:hover {
+  border-color: var(--line-strong);
 }
 
 .stat__icon {
   display: grid;
-  width: 42px;
-  height: 42px;
   place-items: center;
-  font-size: 19px;
-  border-radius: 12px;
-}
-
-.stat--rose .stat__icon {
-  color: #b04860;
-  background: #f8edef;
-}
-
-.stat--green .stat__icon {
-  color: #4c8a63;
-  background: #eef6f0;
+  font-size: 18px;
+  color: var(--sage);
 }
 
 .stat--gold .stat__icon {
-  color: #a5793d;
-  background: #f8f2e7;
+  color: var(--brass);
 }
 
 .stat--plum .stat__icon {
-  color: #7b5a86;
-  background: #f4eef6;
+  color: var(--muted);
+}
+
+.stat__body {
+  display: flex;
+  flex-direction: column;
 }
 
 .stat__label {
   margin: 0;
-  font-size: 12px;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
 .stat__value {
-  margin: 2px 0 0;
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
+  margin: 8px 0 0;
+  font-family: Georgia, "Times New Roman", "Songti SC", serif;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+.stat--wide {
+  grid-column: span 2;
 }
 
 .grid {
@@ -405,12 +442,13 @@ function enterDomain(domain: DomainView) {
 
 .current__name {
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
 }
 
 .current__key {
-  margin: 4px 0 16px;
+  margin: 6px 0 18px;
   color: var(--muted);
 }
 
@@ -419,9 +457,9 @@ function enterDomain(domain: DomainView) {
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  background: #fbf7f5;
-  border: 1px solid #f2eae6;
-  border-radius: 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 .current__row {
@@ -443,7 +481,7 @@ function enterDomain(domain: DomainView) {
 
 .current__action {
   width: 100%;
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 @media (max-width: 1180px) {
@@ -458,7 +496,7 @@ function enterDomain(domain: DomainView) {
 
 @media (max-width: 720px) {
   .hero {
-    padding: 26px 22px;
+    padding: 28px 24px;
   }
 
   .hero__seal {
@@ -467,6 +505,10 @@ function enterDomain(domain: DomainView) {
 
   .stats {
     grid-template-columns: 1fr;
+  }
+
+  .stat--wide {
+    grid-column: span 1;
   }
 }
 </style>
