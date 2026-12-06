@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN" class="cover-mode">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="theme-color" content="#f7f1e7" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b9895f'/%3E%3Cpath d='M16 25S7 19 7 13.5C7 10.5 9.2 8.5 11.8 8.5c1.7 0 3.2 1 4.2 2.3 1-1.3 2.5-2.3 4.2-2.3 2.6 0 4.8 2 4.8 5C25 19 16 25 16 25z' fill='%23fff8ef'/%3E%3C/svg%3E" />
+    <title>我们的婚礼</title>
+    <style>
+      /* 首屏资源加载期间先给一层米白纸品底，避免白屏闪烁 */
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(60% 40% at 50% 45%, rgba(37, 52, 44, 0.06), transparent 70%), #f7f1e7;
+        transition: opacity 0.6s ease;
+      }
+      #boot.is-out {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .boot-ring {
+        width: 30px;
+        height: 30px;
+        border: 1px solid rgba(37, 52, 44, 0.18);
+        border-top-color: #25342c;
+        border-radius: 50%;
+        animation: bootspin 1.1s linear infinite;
+      }
+      @keyframes bootspin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+    <script>
+      // rem 适配根字号：必须内联在 head 中先于样式执行，避免首屏 FOUC。
+      // 设计稿 375px -> 1rem = 37.5px；宽屏下限制最大 480px，PC 预览也不会变形。
+      (function (win, doc) {
+        var DESIGN_WIDTH = 375;
+        var MAX_WIDTH = 480;
+        var ROOT_VALUE = 37.5;
+        function setRootFontSize() {
+          var width = Math.min(doc.documentElement.clientWidth || win.innerWidth, MAX_WIDTH);
+          doc.documentElement.style.fontSize = (width / DESIGN_WIDTH) * ROOT_VALUE + 'px';
+          doc.documentElement.style.setProperty('--app-width', width + 'px');
+        }
+        setRootFontSize();
+        win.addEventListener('resize', setRootFontSize, { passive: true });
+        win.addEventListener('pageshow', function (e) {
+          if (e.persisted) setRootFontSize();
+        });
+      })(window, document);
+    </script>
+  </head>
+  <body>
+    <div id="boot"><div class="boot-ring"></div></div>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

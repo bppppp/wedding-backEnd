@@ -1,0 +1,116 @@
+:root {
+  /* 业务设计 token（Vant 主题变量在 App.vue 中通过 ConfigProvider 覆盖） */
+  --wd-primary: #b9895f;
+  --wd-primary-deep: #9c6f49;
+  --wd-accent: #d9a7a0;
+  --wd-bg: #fdf8f3;
+  --wd-surface: #ffffff;
+  --wd-text: #3a322c;
+  --wd-text-sub: #8c837b;
+  --wd-line: #efe7df;
+  --wd-radius: 16px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #eee7e0;
+  color: var(--wd-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue',
+    'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 首屏是米白纸品封面，宽屏预览时外围背景同步，避免割裂 */
+html.cover-mode,
+html.cover-mode body {
+  background: #f7f1e7;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+/* 手机容器：宽度由 index.html 的 --app-width 控制，宽屏下居中为 480px 的模拟视口 */
+#app-shell {
+  width: var(--app-width, 100%);
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--wd-bg);
+  box-shadow: 0 0 40px rgba(58, 50, 44, 0.08);
+  overflow: hidden;
+}
+
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* 通用卡片与标题 */
+.wd-card {
+  margin: 12px;
+  padding: 16px;
+  background: var(--wd-surface);
+  border-radius: var(--wd-radius);
+  box-shadow: 0 4px 16px rgba(58, 50, 44, 0.04);
+}
+
+.wd-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 16px 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.wd-muted {
+  color: var(--wd-text-sub);
+  font-size: 12px;
+}
+
+/* 子页面切换过渡 */
+.page-slide-enter-active,
+.page-slide-leave-active {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.page-slide-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+.page-slide-leave-to {
+  opacity: 0;
+  transform: translateX(-16px);
+}

@@ -1,0 +1,334 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/views/HomeView.vue");/* unplugin-vue-components disabled */import { Button as __unplugin_components_9 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_button_style_index.js?v=9d510e19";
+import { CellGroup as __unplugin_components_8 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_cell-group_style_index.js?v=69cb217a";
+import { Tag as __unplugin_components_7 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_tag_style_index.js?v=2b89bdbd";
+import { Cell as __unplugin_components_6 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_cell_style_index.js?v=0ad6e4f2";
+import { Progress as __unplugin_components_5 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_progress_style_index.js?v=c3fad500";
+import { Grid as __unplugin_components_4 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_grid_style_index.js?v=b0d2e1f8";
+import { GridItem as __unplugin_components_3 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_grid-item_style_index.js?v=f75323ee";
+import { Swipe as __unplugin_components_2 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_swipe_style_index.js?v=99098df4";
+import { SwipeItem as __unplugin_components_1 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_swipe-item_style_index.js?v=0ffdad31";
+import { NoticeBar as __unplugin_components_0 } from "/node_modules/.vite/deps/vant_es.js?v=f3f1417c";import "/node_modules/.vite/deps/vant_es_notice-bar_style_index.js?v=b32824f5";
+import { defineComponent as _defineComponent } from "/node_modules/.vite/deps/vue.js?v=f3f1417c";
+import { computed } from "/node_modules/.vite/deps/vue.js?v=f3f1417c";
+import { showToast } from "/node_modules/.vite/deps/vant.js?v=f3f1417c";
+import { useWeddingStore } from "/src/stores/wedding.ts";
+const _sfc_main = /*@__PURE__*/ _defineComponent({
+	__name: "HomeView",
+	setup(__props, { expose: __expose }) {
+		__expose();
+		const store = useWeddingStore();
+		const countdown = computed(() => store.getCountdownDays());
+		const banners = [
+			{
+				title: "婚礼请柬",
+				subtitle: "诚邀您见证我们的时刻",
+				theme: "champagne"
+			},
+			{
+				title: "婚礼日程",
+				subtitle: "当天的每一刻都已安排妥当",
+				theme: "rose"
+			},
+			{
+				title: "婚纱相册",
+				subtitle: "记录属于我们的光影",
+				theme: "sage"
+			}
+		];
+		const entries = [
+			{
+				icon: "calendar-o",
+				text: "日程"
+			},
+			{
+				icon: "friends-o",
+				text: "宾客"
+			},
+			{
+				icon: "gift-o",
+				text: "礼金"
+			},
+			{
+				icon: "phone-o",
+				text: "联系"
+			}
+		];
+		function onEntry(text) {
+			showToast(`${text}模块待接入`);
+		}
+		const __returned__ = {
+			store,
+			countdown,
+			banners,
+			entries,
+			onEntry,
+			get showToast() {
+				return showToast;
+			}
+		};
+		Object.defineProperty(__returned__, "__isScriptSetup", {
+			enumerable: false,
+			value: true
+		});
+		return __returned__;
+	}
+});
+import { createElementVNode as _createElementVNode, toDisplayString as _toDisplayString, createTextVNode as _createTextVNode, resolveComponent as _resolveComponent, createVNode as _createVNode, renderList as _renderList, Fragment as _Fragment, openBlock as _openBlock, createElementBlock as _createElementBlock, normalizeClass as _normalizeClass, withCtx as _withCtx } from "/node_modules/.vite/deps/vue.js?v=f3f1417c";
+const _hoisted_1 = { class: "home" };
+const _hoisted_2 = { class: "hero" };
+const _hoisted_3 = { class: "hero__names" };
+const _hoisted_4 = { class: "hero__date" };
+const _hoisted_5 = { class: "hero__countdown" };
+const _hoisted_6 = { class: "wd-card" };
+const _hoisted_7 = { class: "progress-head" };
+const _hoisted_8 = { class: "home__actions" };
+function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
+	const _component_van_notice_bar = __unplugin_components_0;
+	const _component_van_swipe_item = __unplugin_components_1;
+	const _component_van_swipe = __unplugin_components_2;
+	const _component_van_grid_item = __unplugin_components_3;
+	const _component_van_grid = __unplugin_components_4;
+	const _component_van_progress = __unplugin_components_5;
+	const _component_van_cell = __unplugin_components_6;
+	const _component_van_tag = __unplugin_components_7;
+	const _component_van_cell_group = __unplugin_components_8;
+	const _component_van_button = __unplugin_components_9;
+	return _openBlock(), _createElementBlock("div", _hoisted_1, [
+		_createElementVNode("section", _hoisted_2, [
+			_cache[4] || (_cache[4] = _createElementVNode(
+				"p",
+				{ class: "hero__label" },
+				"WE ARE GETTING MARRIED",
+				-1
+				/* CACHED */
+			)),
+			_createElementVNode("h1", _hoisted_3, [
+				_createTextVNode(
+					_toDisplayString($setup.store.info.groom),
+					1
+					/* TEXT */
+				),
+				_cache[1] || (_cache[1] = _createElementVNode(
+					"span",
+					{ class: "hero__amp" },
+					"&",
+					-1
+					/* CACHED */
+				)),
+				_createTextVNode(
+					_toDisplayString($setup.store.info.bride),
+					1
+					/* TEXT */
+				)
+			]),
+			_createElementVNode(
+				"p",
+				_hoisted_4,
+				_toDisplayString($setup.store.info.date) + " · " + _toDisplayString($setup.store.info.venue),
+				1
+				/* TEXT */
+			),
+			_createElementVNode("div", _hoisted_5, [
+				_cache[2] || (_cache[2] = _createTextVNode(
+					" 距离婚礼还有 ",
+					-1
+					/* CACHED */
+				)),
+				_createElementVNode(
+					"strong",
+					null,
+					_toDisplayString($setup.countdown),
+					1
+					/* TEXT */
+				),
+				_cache[3] || (_cache[3] = _createTextVNode(
+					" 天 ",
+					-1
+					/* CACHED */
+				))
+			])
+		]),
+		_createVNode(_component_van_notice_bar, {
+			class: "home__notice",
+			"left-icon": "volume-o",
+			text: "欢迎来到我们的婚礼小站，框架已就绪，内容可持续填充。"
+		}),
+		_createVNode(_component_van_swipe, {
+			class: "home__swipe",
+			autoplay: 3500,
+			"indicator-color": "#ffffff"
+		}, {
+			default: _withCtx(() => [(_openBlock(), _createElementBlock(
+				_Fragment,
+				null,
+				_renderList($setup.banners, (banner) => {
+					return _createVNode(
+						_component_van_swipe_item,
+						{ key: banner.title },
+						{
+							default: _withCtx(() => [_createElementVNode(
+								"div",
+								{ class: _normalizeClass(["banner", `banner--${banner.theme}`]) },
+								[_createElementVNode(
+									"h3",
+									null,
+									_toDisplayString(banner.title),
+									1
+									/* TEXT */
+								), _createElementVNode(
+									"p",
+									null,
+									_toDisplayString(banner.subtitle),
+									1
+									/* TEXT */
+								)],
+								2
+								/* CLASS */
+							)]),
+							_: 2
+						},
+						1024
+						/* DYNAMIC_SLOTS */
+					);
+				}),
+				64
+				/* STABLE_FRAGMENT */
+			))]),
+			_: 1
+		}),
+		_cache[9] || (_cache[9] = _createElementVNode(
+			"h2",
+			{ class: "wd-section-title" },
+			[_createTextVNode(" 快捷入口 "), _createElementVNode("span", { class: "wd-muted" }, "Vant Grid")],
+			-1
+			/* CACHED */
+		)),
+		_createVNode(_component_van_grid, {
+			"column-num": 4,
+			border: false,
+			class: "home__grid"
+		}, {
+			default: _withCtx(() => [(_openBlock(), _createElementBlock(
+				_Fragment,
+				null,
+				_renderList($setup.entries, (entry) => {
+					return _createVNode(_component_van_grid_item, {
+						key: entry.text,
+						icon: entry.icon,
+						text: entry.text,
+						"icon-color": "#b9895f",
+						onClick: ($event) => $setup.onEntry(entry.text)
+					}, null, 8, [
+						"icon",
+						"text",
+						"onClick"
+					]);
+				}),
+				64
+				/* STABLE_FRAGMENT */
+			))]),
+			_: 1
+		}),
+		_cache[10] || (_cache[10] = _createElementVNode(
+			"h2",
+			{ class: "wd-section-title" },
+			[_createTextVNode(" 婚礼进展 "), _createElementVNode("span", { class: "wd-muted" }, "Pinia Store")],
+			-1
+			/* CACHED */
+		)),
+		_createElementVNode("div", _hoisted_6, [
+			_createElementVNode("div", _hoisted_7, [_cache[5] || (_cache[5] = _createElementVNode(
+				"span",
+				null,
+				"宾客签到",
+				-1
+				/* CACHED */
+			)), _createElementVNode(
+				"strong",
+				null,
+				_toDisplayString($setup.store.checkedIn) + " / " + _toDisplayString($setup.store.guestCount),
+				1
+				/* TEXT */
+			)]),
+			_createVNode(_component_van_progress, {
+				percentage: $setup.store.checkInRate,
+				"stroke-width": "8",
+				color: "#b9895f"
+			}, null, 8, ["percentage"]),
+			_cache[6] || (_cache[6] = _createElementVNode(
+				"p",
+				{ class: "wd-muted progress-tip" },
+				"数据来自全局状态，刷新页面即可看到状态初始化流程",
+				-1
+				/* CACHED */
+			))
+		]),
+		_cache[11] || (_cache[11] = _createElementVNode(
+			"h2",
+			{ class: "wd-section-title" },
+			"基本信息",
+			-1
+			/* CACHED */
+		)),
+		_createVNode(_component_van_cell_group, { inset: "" }, {
+			default: _withCtx(() => [
+				_createVNode(_component_van_cell, {
+					title: "婚礼日期",
+					value: $setup.store.info.date
+				}, null, 8, ["value"]),
+				_createVNode(_component_van_cell, {
+					title: "宴会场地",
+					value: $setup.store.info.venue
+				}, null, 8, ["value"]),
+				_createVNode(_component_van_cell, { title: "请柬状态" }, {
+					value: _withCtx(() => [_createVNode(_component_van_tag, { type: "primary" }, {
+						default: _withCtx(() => [..._cache[7] || (_cache[7] = [_createTextVNode(
+							"已发送",
+							-1
+							/* CACHED */
+						)])]),
+						_: 1
+					})]),
+					_: 1
+				})
+			]),
+			_: 1
+		}),
+		_createElementVNode("div", _hoisted_8, [_createVNode(_component_van_button, {
+			type: "primary",
+			round: "",
+			block: "",
+			onClick: _cache[0] || (_cache[0] = ($event) => $setup.showToast("Vant 组件库已正确接入"))
+		}, {
+			default: _withCtx(() => [..._cache[8] || (_cache[8] = [_createTextVNode(
+				" 测试 Toast 组件 ",
+				-1
+				/* CACHED */
+			)])]),
+			_: 1
+		})])
+	]);
+}
+import "/src/views/HomeView.vue?vue&type=style&index=0&scoped=b4e148ca&lang.css";
+_sfc_main.__hmrId = "b4e148ca";
+typeof __VUE_HMR_RUNTIME__ !== "undefined" && __VUE_HMR_RUNTIME__.createRecord(_sfc_main.__hmrId, _sfc_main);
+import.meta.hot.on("file-changed", ({ file }) => {
+	__VUE_HMR_RUNTIME__.CHANGED_FILE = file;
+});
+import.meta.hot.accept((mod) => {
+	if (!mod) return;
+	const { default: updated, _rerender_only } = mod;
+	if (_rerender_only) {
+		__VUE_HMR_RUNTIME__.rerender(updated.__hmrId, updated.render);
+	} else {
+		__VUE_HMR_RUNTIME__.reload(updated.__hmrId, updated);
+	}
+});
+import _export_sfc from "/@id/__x00__plugin-vue:export-helper";
+export default /*#__PURE__*/ _export_sfc(_sfc_main, [
+	["render", _sfc_render],
+	["__scopeId", "data-v-b4e148ca"],
+	["__file", "D:/weddingCode/wedding-backEnd/wedding/src/views/HomeView.vue"]
+]);
+
+//# sourceMappingURL=data:application/json;base64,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QUF5QyxVQUFuQyxPQUFNLFdBQVUsR0FBQyxhQUFXLEM7Ozs7RUFFcEMsb0JBT00sT0FQTixZQU9NO0dBTkosb0JBR00sT0FITixZQUdNLENBRko7SUFBaUI7SUFBQTtJQUFYO0lBQUk7O0dBQUEsSUFDVjtJQUErRDtJQUFBO0lBQUEsaUJBQXBELGFBQU0sU0FBUyxJQUFHLFFBQUcsaUJBQUcsYUFBTSxVQUFVO0lBQUE7O0dBQUEsQztHQUVyRCxhQUFpRjtJQUFsRSxZQUFZLGFBQU07SUFBYSxnQkFBYTtJQUFJLE9BQU07O0dBQ3JFO0lBQTZEO0lBQUEsRUFBMUQsT0FBTSx3QkFBdUI7SUFBQztJQUF3Qjs7R0FBQTs7RUFHM0Q7R0FBc0M7R0FBQSxFQUFsQyxPQUFNLG1CQUFrQjtHQUFDO0dBQUk7O0VBQUE7RUFDakMsYUFRaUIsNkJBUkQsVUFBSztHQUNuQix3QkFBa0Q7SUFBbEQsYUFBa0Q7S0FBeEMsT0FBTTtLQUFRLE9BQU8sYUFBTSxLQUFLOztJQUMxQyxhQUFtRDtLQUF6QyxPQUFNO0tBQVEsT0FBTyxhQUFNLEtBQUs7O0lBQzFDLGFBSVcsdUJBSkQsT0FBTSxPQUFNO0tBQ1QsT0FBSyxlQUN1QixDQUFyQyxhQUFxQyxzQkFBNUIsTUFBSyxVQUFTO01BQUMsd0JBQUcsK0JBQUg7T0FBQTtPQUFHOztNQUFBLEM7Ozs7Ozs7O0VBS2pDLG9CQUlNLE9BSk4sWUFJTSxDQUhKLGFBRWE7R0FGRCxNQUFLO0dBQVU7R0FBTTtHQUFPLFNBQUssc0NBQUUsaUJBQVM7O0dBQW1CLHdCQUUzRSwrQkFGMkU7SUFBQTtJQUUzRTs7R0FBQSxDIiwibmFtZXMiOltdLCJpZ25vcmVMaXN0IjpbXSwic291cmNlcyI6WyJIb21lVmlldy52dWUiXSwic291cmNlc0NvbnRlbnQiOlsiPHNjcmlwdCBzZXR1cCBsYW5nPVwidHNcIj5cbmltcG9ydCB7IGNvbXB1dGVkIH0gZnJvbSAndnVlJ1xuaW1wb3J0IHsgc2hvd1RvYXN0IH0gZnJvbSAndmFudCdcbmltcG9ydCB7IHVzZVdlZGRpbmdTdG9yZSB9IGZyb20gJ0Avc3RvcmVzL3dlZGRpbmcnXG5cbmNvbnN0IHN0b3JlID0gdXNlV2VkZGluZ1N0b3JlKClcbmNvbnN0IGNvdW50ZG93biA9IGNvbXB1dGVkKCgpID0+IHN0b3JlLmdldENvdW50ZG93bkRheXMoKSlcblxuY29uc3QgYmFubmVycyA9IFtcbiAgeyB0aXRsZTogJ+WpmuekvOivt+afrCcsIHN1YnRpdGxlOiAn6K+a6YKA5oKo6KeB6K+B5oiR5Lus55qE5pe25Yi7JywgdGhlbWU6ICdjaGFtcGFnbmUnIH0sXG4gIHsgdGl0bGU6ICflqZrnpLzml6XnqIsnLCBzdWJ0aXRsZTogJ+W9k+WkqeeahOavj+S4gOWIu+mDveW3suWuieaOkuWmpeW9kycsIHRoZW1lOiAncm9zZScgfSxcbiAgeyB0aXRsZTogJ+Wpmue6seebuOWGjCcsIHN1YnRpdGxlOiAn6K6w5b2V5bGe5LqO5oiR5Lus55qE5YWJ5b2xJywgdGhlbWU6ICdzYWdlJyB9LFxuXVxuXG5jb25zdCBlbnRyaWVzID0gW1xuICB7IGljb246ICdjYWxlbmRhci1vJywgdGV4dDogJ+aXpeeoiycgfSxcbiAgeyBpY29uOiAnZnJpZW5kcy1vJywgdGV4dDogJ+WuvuWuoicgfSxcbiAgeyBpY29uOiAnZ2lmdC1vJywgdGV4dDogJ+ekvOmHkScgfSxcbiAgeyBpY29uOiAncGhvbmUtbycsIHRleHQ6ICfogZTns7snIH0sXG5dXG5cbmZ1bmN0aW9uIG9uRW50cnkodGV4dDogc3RyaW5nKSB7XG4gIHNob3dUb2FzdChgJHt0ZXh0feaooeWdl+W+heaOpeWFpWApXG59XG48L3NjcmlwdD5cblxuPHRlbXBsYXRlPlxuICA8ZGl2IGNsYXNzPVwiaG9tZVwiPlxuICAgIDxzZWN0aW9uIGNsYXNzPVwiaGVyb1wiPlxuICAgICAgPHAgY2xhc3M9XCJoZXJvX19sYWJlbFwiPldFIEFSRSBHRVRUSU5HIE1BUlJJRUQ8L3A+XG4gICAgICA8aDEgY2xhc3M9XCJoZXJvX19uYW1lc1wiPlxuICAgICAgICB7eyBzdG9yZS5pbmZvLmdyb29tIH19PHNwYW4gY2xhc3M9XCJoZXJvX19hbXBcIj4mYW1wOzwvc3Bhbj57eyBzdG9yZS5pbmZvLmJyaWRlIH19XG4gICAgICA8L2gxPlxuICAgICAgPHAgY2xhc3M9XCJoZXJvX19kYXRlXCI+e3sgc3RvcmUuaW5mby5kYXRlIH19IMK3IHt7IHN0b3JlLmluZm8udmVudWUgfX08L3A+XG4gICAgICA8ZGl2IGNsYXNzPVwiaGVyb19fY291bnRkb3duXCI+XG4gICAgICAgIOi3neemu+WpmuekvOi/mOaciSA8c3Ryb25nPnt7IGNvdW50ZG93biB9fTwvc3Ryb25nPiDlpKlcbiAgICAgIDwvZGl2PlxuICAgIDwvc2VjdGlvbj5cblxuICAgIDx2YW4tbm90aWNlLWJhclxuICAgICAgY2xhc3M9XCJob21lX19ub3RpY2VcIlxuICAgICAgbGVmdC1pY29uPVwidm9sdW1lLW9cIlxuICAgICAgdGV4dD1cIuasoui/juadpeWIsOaIkeS7rOeahOWpmuekvOWwj+erme+8jOahhuaetuW3suWwsee7qu+8jOWGheWuueWPr+aMgee7reWhq+WFheOAglwiXG4gICAgLz5cblxuICAgIDx2YW4tc3dpcGUgY2xhc3M9XCJob21lX19zd2lwZVwiIDphdXRvcGxheT1cIjM1MDBcIiBpbmRpY2F0b3ItY29sb3I9XCIjZmZmZmZmXCI+XG4gICAgICA8dmFuLXN3aXBlLWl0ZW0gdi1mb3I9XCJiYW5uZXIgaW4gYmFubmVyc1wiIDprZXk9XCJiYW5uZXIudGl0bGVcIj5cbiAgICAgICAgPGRpdiBjbGFzcz1cImJhbm5lclwiIDpjbGFzcz1cImBiYW5uZXItLSR7YmFubmVyLnRoZW1lfWBcIj5cbiAgICAgICAgICA8aDM+e3sgYmFubmVyLnRpdGxlIH19PC9oMz5cbiAgICAgICAgICA8cD57eyBiYW5uZXIuc3VidGl0bGUgfX08L3A+XG4gICAgICAgIDwvZGl2PlxuICAgICAgPC92YW4tc3dpcGUtaXRlbT5cbiAgICA8L3Zhbi1zd2lwZT5cblxuICAgIDxoMiBjbGFzcz1cIndkLXNlY3Rpb24tdGl0bGVcIj5cbiAgICAgIOW/q+aNt+WFpeWPo1xuICAgICAgPHNwYW4gY2xhc3M9XCJ3ZC1tdXRlZFwiPlZhbnQgR3JpZDwvc3Bhbj5cbiAgICA8L2gyPlxuICAgIDx2YW4tZ3JpZCA6Y29sdW1uLW51bT1cIjRcIiA6Ym9yZGVyPVwiZmFsc2VcIiBjbGFzcz1cImhvbWVfX2dyaWRcIj5cbiAgICAgIDx2YW4tZ3JpZC1pdGVtXG4gICAgICAgIHYtZm9yPVwiZW50cnkgaW4gZW50cmllc1wiXG4gICAgICAgIDprZXk9XCJlbnRyeS50ZXh0XCJcbiAgICAgICAgOmljb249XCJlbnRyeS5pY29uXCJcbiAgICAgICAgOnRleHQ9XCJlbnRyeS50ZXh0XCJcbiAgICAgICAgaWNvbi1jb2xvcj1cIiNiOTg5NWZcIlxuICAgICAgICBAY2xpY2s9XCJvbkVudHJ5KGVudHJ5LnRleHQpXCJcbiAgICAgIC8+XG4gICAgPC92YW4tZ3JpZD5cblxuICAgIDxoMiBjbGFzcz1cIndkLXNlY3Rpb24tdGl0bGVcIj5cbiAgICAgIOWpmuekvOi/m+WxlVxuICAgICAgPHNwYW4gY2xhc3M9XCJ3ZC1tdXRlZFwiPlBpbmlhIFN0b3JlPC9zcGFuPlxuICAgIDwvaDI+XG4gICAgPGRpdiBjbGFzcz1cIndkLWNhcmRcIj5cbiAgICAgIDxkaXYgY2xhc3M9XCJwcm9ncmVzcy1oZWFkXCI+XG4gICAgICAgIDxzcGFuPuWuvuWuouetvuWIsDwvc3Bhbj5cbiAgICAgICAgPHN0cm9uZz57eyBzdG9yZS5jaGVja2VkSW4gfX0gLyB7eyBzdG9yZS5ndWVzdENvdW50IH19PC9zdHJvbmc+XG4gICAgICA8L2Rpdj5cbiAgICAgIDx2YW4tcHJvZ3Jlc3MgOnBlcmNlbnRhZ2U9XCJzdG9yZS5jaGVja0luUmF0ZVwiIHN0cm9rZS13aWR0aD1cIjhcIiBjb2xvcj1cIiNiOTg5NWZcIiAvPlxuICAgICAgPHAgY2xhc3M9XCJ3ZC1tdXRlZCBwcm9ncmVzcy10aXBcIj7mlbDmja7mnaXoh6rlhajlsYDnirbmgIHvvIzliLfmlrDpobXpnaLljbPlj6/nnIvliLDnirbmgIHliJ3lp4vljJbmtYHnqIs8L3A+XG4gICAgPC9kaXY+XG5cbiAgICA8aDIgY2xhc3M9XCJ3ZC1zZWN0aW9uLXRpdGxlXCI+5Z+65pys5L+h5oGvPC9oMj5cbiAgICA8dmFuLWNlbGwtZ3JvdXAgaW5zZXQ+XG4gICAgICA8dmFuLWNlbGwgdGl0bGU9XCLlqZrnpLzml6XmnJ9cIiA6dmFsdWU9XCJzdG9yZS5pbmZvLmRhdGVcIiAvPlxuICAgICAgPHZhbi1jZWxsIHRpdGxlPVwi5a605Lya5Zy65ZywXCIgOnZhbHVlPVwic3RvcmUuaW5mby52ZW51ZVwiIC8+XG4gICAgICA8dmFuLWNlbGwgdGl0bGU9XCLor7fmn6znirbmgIFcIj5cbiAgICAgICAgPHRlbXBsYXRlICN2YWx1ZT5cbiAgICAgICAgICA8dmFuLXRhZyB0eXBlPVwicHJpbWFyeVwiPuW3suWPkemAgTwvdmFuLXRhZz5cbiAgICAgICAgPC90ZW1wbGF0ZT5cbiAgICAgIDwvdmFuLWNlbGw+XG4gICAgPC92YW4tY2VsbC1ncm91cD5cblxuICAgIDxkaXYgY2xhc3M9XCJob21lX19hY3Rpb25zXCI+XG4gICAgICA8dmFuLWJ1dHRvbiB0eXBlPVwicHJpbWFyeVwiIHJvdW5kIGJsb2NrIEBjbGljaz1cInNob3dUb2FzdCgnVmFudCDnu4Tku7blupPlt7LmraPnoa7mjqXlhaUnKVwiPlxuICAgICAgICDmtYvor5UgVG9hc3Qg57uE5Lu2XG4gICAgICA8L3Zhbi1idXR0b24+XG4gICAgPC9kaXY+XG4gIDwvZGl2PlxuPC90ZW1wbGF0ZT5cblxuPHN0eWxlIHNjb3BlZD5cbi5ob21lIHtcbiAgcGFkZGluZy1ib3R0b206IDI0cHg7XG59XG5cbi5oZXJvIHtcbiAgcG9zaXRpb246IHJlbGF0aXZlO1xuICBtYXJnaW46IDEycHg7XG4gIHBhZGRpbmc6IDI0cHggMjBweDtcbiAgYm9yZGVyLXJhZGl1czogMThweDtcbiAgY29sb3I6ICNmZmY7XG4gIGJhY2tncm91bmQ6IGxpbmVhci1ncmFkaWVudCgxMzVkZWcsICNjOTlhNmYgMCUsICNiMDdmNWMgNTUlLCAjOWM2ZjQ5IDEwMCUpO1xuICBvdmVyZmxvdzogaGlkZGVuO1xufVxuXG4uaGVybzo6YWZ0ZXIge1xuICBjb250ZW50OiAnJztcbiAgcG9zaXRpb246IGFic29sdXRlO1xuICByaWdodDogLTQwcHg7XG4gIHRvcDogLTYwcHg7XG4gIHdpZHRoOiAxODBweDtcbiAgaGVpZ2h0OiAxODBweDtcbiAgYm9yZGVyLXJhZGl1czogNTAlO1xuICBib3JkZXI6IDFweCBzb2xpZCByZ2JhKDI1NSwgMjU1LCAyNTUsIDAuMjUpO1xufVxuXG4uaGVyb19fbGFiZWwge1xuICBtYXJnaW46IDA7XG4gIGZvbnQtc2l6ZTogMTBweDtcbiAgbGV0dGVyLXNwYWNpbmc6IDJweDtcbiAgb3BhY2l0eTogMC44NTtcbn1cblxuLmhlcm9fX25hbWVzIHtcbiAgbWFyZ2luOiAxNHB4IDAgOHB4O1xuICBmb250LXNpemU6IDMwcHg7XG4gIGZvbnQtd2VpZ2h0OiA2MDA7XG4gIGxldHRlci1zcGFjaW5nOiAycHg7XG59XG5cbi5oZXJvX19hbXAge1xuICBtYXJnaW46IDAgMTBweDtcbiAgZm9udC1zaXplOiAyMHB4O1xuICBmb250LXdlaWdodDogNDAwO1xuICBvcGFjaXR5OiAwLjg7XG59XG5cbi5oZXJvX19kYXRlIHtcbiAgbWFyZ2luOiAwO1xuICBmb250LXNpemU6IDEzcHg7XG4gIG9wYWNpdHk6IDAuOTtcbn1cblxuLmhlcm9fX2NvdW50ZG93biB7XG4gIGRpc3BsYXk6IGlubGluZS1ibG9jaztcbiAgbWFyZ2luLXRvcDogMThweDtcbiAgcGFkZGluZzogNnB4IDE0cHg7XG4gIGJvcmRlci1yYWRpdXM6IDk5OXB4O1xuICBiYWNrZ3JvdW5kOiByZ2JhKDI1NSwgMjU1LCAyNTUsIDAuMTgpO1xuICBmb250LXNpemU6IDEycHg7XG59XG5cbi5oZXJvX19jb3VudGRvd24gc3Ryb25nIHtcbiAgbWFyZ2luOiAwIDRweDtcbiAgZm9udC1zaXplOiAxNnB4O1xufVxuXG4uaG9tZV9fbm90aWNlIHtcbiAgbWFyZ2luOiAwIDEycHggMTJweDtcbiAgYm9yZGVyLXJhZGl1czogMTBweDtcbn1cblxuLmhvbWVfX3N3aXBlIHtcbiAgbWFyZ2luOiAwIDEycHg7XG4gIGJvcmRlci1yYWRpdXM6IDE0cHg7XG4gIG92ZXJmbG93OiBoaWRkZW47XG59XG5cbi5iYW5uZXIge1xuICBoZWlnaHQ6IDEyMHB4O1xuICBwYWRkaW5nOiAwIDIwcHg7XG4gIGRpc3BsYXk6IGZsZXg7XG4gIGZsZXgtZGlyZWN0aW9uOiBjb2x1bW47XG4gIGp1c3RpZnktY29udGVudDogY2VudGVyO1xuICBjb2xvcjogI2ZmZjtcbn1cblxuLmJhbm5lciBoMyB7XG4gIG1hcmdpbjogMCAwIDZweDtcbiAgZm9udC1zaXplOiAyMHB4O1xufVxuXG4uYmFubmVyIHAge1xuICBtYXJnaW46IDA7XG4gIGZvbnQtc2l6ZTogMTJweDtcbiAgb3BhY2l0eTogMC45O1xufVxuXG4uYmFubmVyLS1jaGFtcGFnbmUge1xuICBiYWNrZ3JvdW5kOiBsaW5lYXItZ3JhZGllbnQoMTIwZGVnLCAjYzk5YTZmLCAjYTk3YTU0KTtcbn1cblxuLmJhbm5lci0tcm9zZSB7XG4gIGJhY2tncm91bmQ6IGxpbmVhci1ncmFkaWVudCgxMjBkZWcsICNkOWE3YTAsICNjMDg1N2UpO1xufVxuXG4uYmFubmVyLS1zYWdlIHtcbiAgYmFja2dyb3VuZDogbGluZWFyLWdyYWRpZW50KDEyMGRlZywgIzlmYWU5YiwgIzdkOGY3YSk7XG59XG5cbi5ob21lX19ncmlkIHtcbiAgbWFyZ2luOiAwIDRweDtcbn1cblxuLnByb2dyZXNzLWhlYWQge1xuICBkaXNwbGF5OiBmbGV4O1xuICBqdXN0aWZ5LWNvbnRlbnQ6IHNwYWNlLWJldHdlZW47XG4gIG1hcmdpbi1ib3R0b206IDEycHg7XG4gIGZvbnQtc2l6ZTogMTRweDtcbn1cblxuLnByb2dyZXNzLWhlYWQgc3Ryb25nIHtcbiAgY29sb3I6IHZhcigtLXdkLXByaW1hcnkpO1xufVxuXG4ucHJvZ3Jlc3MtdGlwIHtcbiAgbWFyZ2luOiAxMnB4IDAgMDtcbn1cblxuLmhvbWVfX2FjdGlvbnMge1xuICBtYXJnaW46IDIwcHggMTZweCA4cHg7XG59XG48L3N0eWxlPlxuIl0sImZpbGUiOiJEOi93ZWRkaW5nQ29kZS93ZWRkaW5nLWJhY2tFbmQvd2VkZGluZy9zcmMvdmlld3MvSG9tZVZpZXcudnVlIn0=

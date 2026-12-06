@@ -1,0 +1,152 @@
+{
+  "results": [
+    {
+      "name": "L3 画布已挂载（未降级到静态立绘）",
+      "pass": true,
+      "detail": {
+        "hasCanvas": true,
+        "w": 780,
+        "h": 1688,
+        "fallback": false
+      }
+    },
+    {
+      "name": "四个角色均已装配",
+      "pass": true,
+      "detail": [
+        "cat",
+        "groom",
+        "bride",
+        "dog",
+        "thumb",
+        "liftBrideArm",
+        "liftGroomArm"
+      ]
+    },
+    {
+      "name": "静止态蒙皮零形变（顶点偏差 < 0.01px）",
+      "pass": true,
+      "detail": {
+        "maxRest": 0,
+        "verts": 2936
+      }
+    },
+    {
+      "name": "关节锚定：肩不动 / 肘微动 / 腕与指尖明显位移",
+      "pass": true,
+      "detail": {
+        "shoulder": 0,
+        "elbow": 0.9342535214702999,
+        "wrist": 70.21395872616783,
+        "tip": 116.76472069936193,
+        "maxAll": 130.36103712382777
+      }
+    },
+    {
+      "name": "新娘挥手 动作幅度足够",
+      "pass": true,
+      "detail": {
+        "peak": 122.53
+      }
+    },
+    {
+      "name": "新娘挥手 曲线连续（角速度 < 720°/s）",
+      "pass": true,
+      "detail": {
+        "maxVel": 569.8
+      }
+    },
+    {
+      "name": "新娘挥手 收势归位",
+      "pass": true,
+      "detail": {
+        "last": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "新郎点赞 动作幅度足够",
+      "pass": true,
+      "detail": {
+        "peak": 156
+      }
+    },
+    {
+      "name": "新郎点赞 曲线连续（角速度 < 720°/s）",
+      "pass": true,
+      "detail": {
+        "maxVel": 528.7
+      }
+    },
+    {
+      "name": "新郎点赞 收势归位",
+      "pass": true,
+      "detail": {
+        "last": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "猫咪舔爪 动作幅度足够",
+      "pass": true,
+      "detail": {
+        "peak": 23.89
+      }
+    },
+    {
+      "name": "猫咪舔爪 曲线连续（角速度 < 720°/s）",
+      "pass": true,
+      "detail": {
+        "maxVel": 159.1
+      }
+    },
+    {
+      "name": "猫咪舔爪 收势归位",
+      "pass": true,
+      "detail": {
+        "last": [
+          0
+        ]
+      }
+    },
+    {
+      "name": "点狗摸头 动作幅度足够",
+      "pass": true,
+      "detail": {
+        "peak": 46
+      }
+    },
+    {
+      "name": "点狗摸头 曲线连续（角速度 < 720°/s）",
+      "pass": true,
+      "detail": {
+        "maxVel": 497.5
+      }
+    },
+    {
+      "name": "点狗摸头 收势归位",
+      "pass": true,
+      "detail": {
+        "last": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "无 JS 错误",
+      "pass": true,
+      "detail": {
+        "count": 0,
+        "sample": []
+      }
+    }
+  ]
+}

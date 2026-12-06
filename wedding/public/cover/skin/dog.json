@@ -1,0 +1,47 @@
+{
+  "name": "dog",
+  "width": 212,
+  "height": 328,
+  "parts": [
+    {
+      "id": "head",
+      "tex": "dog-head.png",
+      "mesh": "dog-head.json",
+      "bones": 1,
+      "vertices": 742,
+      "triangles": 1362,
+      "chain": [
+        [
+          78,
+          148
+        ],
+        [
+          80,
+          84
+        ]
+      ]
+    },
+    {
+      "id": "tail",
+      "tex": "dog-tail.png",
+      "mesh": "dog-tail.json",
+      "bones": 2,
+      "vertices": 103,
+      "triangles": 162,
+      "chain": [
+        [
+          177,
+          260
+        ],
+        [
+          186,
+          274
+        ],
+        [
+          190,
+          292
+        ]
+      ]
+    }
+  ]
+}
