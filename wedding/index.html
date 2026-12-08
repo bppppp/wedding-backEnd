@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN" class="cover-mode">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="format-detection" content="telephone=no" />
     <meta name="theme-color" content="#f7f1e7" />
@@ -40,25 +40,6 @@
         }
       }
     </style>
-    <script>
-      // rem 适配根字号：必须内联在 head 中先于样式执行，避免首屏 FOUC。
-      // 设计稿 375px -> 1rem = 37.5px；宽屏下限制最大 480px，PC 预览也不会变形。
-      (function (win, doc) {
-        var DESIGN_WIDTH = 375;
-        var MAX_WIDTH = 480;
-        var ROOT_VALUE = 37.5;
-        function setRootFontSize() {
-          var width = Math.min(doc.documentElement.clientWidth || win.innerWidth, MAX_WIDTH);
-          doc.documentElement.style.fontSize = (width / DESIGN_WIDTH) * ROOT_VALUE + 'px';
-          doc.documentElement.style.setProperty('--app-width', width + 'px');
-        }
-        setRootFontSize();
-        win.addEventListener('resize', setRootFontSize, { passive: true });
-        win.addEventListener('pageshow', function (e) {
-          if (e.persisted) setRootFontSize();
-        });
-      })(window, document);
-    </script>
   </head>
   <body>
     <div id="boot"><div class="boot-ring"></div></div>

@@ -1,785 +1,671 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import gsap from 'gsap'
-import { SkinStage, applyRigid } from '@/skin/stage'
-import { createActor, findPart, loadCast, type StageBox } from '@/skin/actor'
-import type { DrawItem, SkinActor, SkinSprite } from '@/skin/types'
-
-/**
- * 01 迎宾剧场 · L3 网格蒙皮
- *
- * 与上一版（L2 剪纸骨骼）的根本区别：
- *   L2  每个可动部件是一张刚性 PNG，绕关节整体旋转 → 关节处皮肤断裂、露出底图
- *   L3  每个可动部件被三角网格化，顶点带骨骼权重 → 关节处皮肤连续弯曲
- *       权重在关节两侧平滑过渡，链首端是「锚定骨」，部件根部始终粘在身体上
- *
- * 渲染：单张 WebGL 画布绘制全部角色（under 底色 → body → 蒙皮部件），
- *       顶点位置在 CPU 端做双四元数蒙皮，画布只负责贴图。
- *       单画布是为了自控遮挡顺序 —— 点狗时新娘的手臂要画在狗的上面。
- *
- * 静止态：蒙皮权重全在锚定骨上，逐像素等于原始立绘，不需要任何补丁。
- */
-const base = import.meta.env.BASE_URL
-const info = { date: '2027.06.12', groom: '姜健', bride: '易静', cat: 'COCO', dog: 'JOJO' }
-
-type ActorName = 'groom' | 'bride' | 'cat' | 'dog'
-type Spot = ActorName | 'heart'
-
-interface Actor { key: ActorName; role: string; name: string; text: string }
-
-/** 台词按交互交接文档；动作按用户指定，并吸收设计稿微动作 */
-const cast: Actor[] = [
-  { key: 'cat', role: '猫猫', name: info.cat, text: '座位给你留好啦。' },
-  { key: 'groom', role: '新郎', name: info.groom, text: '等你来呀！' },
-  { key: 'bride', role: '新娘', name: info.bride, text: '见到你真好！' },
-  { key: 'dog', role: '狗狗', name: info.dog, text: '婚礼见！' },
-]
-
-/** 角色在舞台上的位置（比例），与设计稿 390×844 一致 */
-const BOXES: Record<ActorName, StageBox> = {
-  groom: { left: 0.27692, top: 0.42654, width: 0.21538, height: 0.31398 },
-  bride: { left: 0.45641, top: 0.41469, width: 0.24872, height: 0.32583 },
-  cat: { left: 0.09744, top: 0.5628, width: 0.21538, height: 0.16943 },
-  dog: { left: 0.67949, top: 0.55687, width: 0.24872, height: 0.17772 },
-}
-
-/** 默认绘制顺序 = 遮挡顺序（后者在上） */
-const ORDER: ActorName[] = ['cat', 'groom', 'bride', 'dog']
+import { wedding } from '@/invitation'
 
 const router = useRouter()
-const rootEl = ref<HTMLElement | null>(null)
-const canvasEl = ref<HTMLCanvasElement | null>(null)
-const leaving = ref(false)
-const bubble = ref('')
-const bubbleAt = ref<Spot>('groom')
-const dogGlow = ref(false)
-const reduced = ref(false)
-const ready = ref(false)
-const fallback = ref(false)
+const base = import.meta.env.BASE_URL
+const cast = {
+  cat: { role: '猫猫', name: 'COCO', lines: ['喵，你也和我击个掌吧。', '这颗小爱心留给你。'] },
+  groom: { role: '新郎', name: '姜健', lines: ['这份请柬，亲手递给你。', '戒指准备好了，婚礼见。'] },
+  bride: { role: '新娘', name: '易静', lines: ['你好呀，见到你真好！', '捧花准备好了，婚礼那天见。'] },
+  dog: { role: '狗狗', name: 'JOJO', lines: ['汪！你的信送到了。', '来击个掌，婚礼见！'] },
+} as const
 
-const actors = new Map<ActorName, SkinActor>()
-let stage: SkinStage | null = null
-let thumb: SkinSprite | null = null
-let idleTweens: gsap.core.Tween[] = []
-let activeTl: gsap.core.Timeline | null = null
-let bubbleTimer = 0
-let glowTimer = 0
-let touchStartY = 0
-let resizeObserver: ResizeObserver | null = null
-let liftBrideArm = false
-let liftGroomArm = false
-/** 竖拇指精灵相对前臂方向的附加偏转（弧度）。0 = 袖口严格贴合前臂 */
-const thumbPose = { bias: 0 }
-const items: DrawItem[] = []
+type Actor = keyof typeof cast
+const actors = Object.keys(cast) as Actor[]
+const stockLayers = 5
+const poseOptions = [1, 2] as const
+type Pose = (typeof poseOptions)[number]
+const portraits = poseOptions.map(pose => ({ key: pose, pose, reverse: false }))
+const hint = ref('点立绘打招呼，拨风车送阵风，或给请柬盖个邮戳。')
+const stage = ref<HTMLElement>()
+const rotor = ref<HTMLImageElement>()
+const wind = ref<{ id: number; direction: number }>()
+const stampCount = ref(0)
+const entering = ref(false)
+const stampDuration = 430
+let entryTimer: number | undefined
+const poses = ref<Record<Actor, Pose>>({ cat: 1, groom: 1, bride: 1, dog: 1 })
+interface PaperTurn {
+  pose: Pose
+  partner: boolean
+  announce?: () => void
+}
 
-const D = Math.PI / 180
-const deg = (v: number) => v * D
+const turns = reactive<Partial<Record<Actor, PaperTurn>>>({})
+let start: { touch: Touch; overStage: boolean } | undefined
+let interaction = 0
 
-function dismissBoot() {
-  const boot = document.getElementById('boot')
-  if (!boot) return
-  boot.classList.add('is-out')
-  window.setTimeout(() => boot.remove(), 650)
+watch(wind, (gust) => {
+  // Changing playback speed on the existing animation keeps the sails at their current angle.
+  rotor.value?.getAnimations()[0]?.updatePlaybackRate(gust ? 2.35 : 1)
+})
+
+function picture(actor: Actor, pose: Pose) {
+  return `${base}cover/cast/${actor}-${pose}.webp`
+}
+
+function flip(actor: Actor | 'heart') {
+  const pair = actor === 'heart'
+  const members: Actor[] = pair ? ['groom', 'bride'] : [actor]
+  if (members.some(member => turns[member])) return
+
+  const showingSecondPose = pair
+    ? poses.value.groom === 2 && poses.value.bride === 2
+    : poses.value[actor] === 2
+  const next: Pose = showingSecondPose ? 1 : 2
+  const request = ++interaction
+  const announce = () => {
+    if (request !== interaction) return
+    hint.value = pair
+      ? (next === 2 ? '戒指和捧花都准备好了，等你来见证。' : '这封请柬是给你的。婚礼见！')
+      : `${cast[actor].role} ${cast[actor].name} · ${cast[actor].lines[next - 1]}`
+  }
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const member of members) poses.value[member] = next
+    announce()
+    return
+  }
+
+  members.forEach((member, index) => {
+    turns[member] = {
+      pose: next,
+      partner: index > 0,
+      announce: index === 0 ? announce : undefined,
+    }
+  })
+}
+
+function faces(actor: Actor) {
+  const turn = turns[actor]
+  return turn ? [...portraits, { key: 3, pose: turn.pose, reverse: true }] : portraits
+}
+
+function finishTurn(actor: Actor, event: AnimationEvent) {
+  const turn = turns[actor]
+  if (!turn || !event.animationName.startsWith('portrait-flip')) return
+
+  poses.value[actor] = turn.pose
+  turn.announce?.()
+  delete turns[actor]
 }
 
 function enter() {
-  if (leaving.value) return
-  leaving.value = true
-  window.setTimeout(() => void router.push({ name: 'home' }), 420)
-}
+  if (entering.value) return
+  entering.value = true
 
-function onWheel(e: WheelEvent) { if (e.deltaY > 28) enter() }
-function onTouchStart(e: TouchEvent) { touchStartY = e.touches[0]?.clientY ?? 0 }
-function onTouchEnd(e: TouchEvent) { if (touchStartY - (e.changedTouches[0]?.clientY ?? 0) > 45) enter() }
-
-function showBubble(at: Spot, text: string) {
-  window.clearTimeout(bubbleTimer)
-  bubbleAt.value = at
-  bubble.value = text
-  bubbleTimer = window.setTimeout(() => { bubble.value = '' }, 2100)
-}
-
-/** 只归位动作层；待机呼吸不受影响 */
-function reset() {
-  activeTl?.kill()
-  activeTl = null
-  liftBrideArm = false
-  liftGroomArm = false
-  gsap.killTweensOf(thumbPose)
-  thumbPose.bias = 0
-  actors.forEach((a) => {
-    gsap.killTweensOf([a.root, ...a.parts.map((p) => p.angles), ...a.parts.map((p) => p.offset)])
-    a.parts.forEach((p) => {
-      p.angles.fill(0)
-      p.opacity = 1
-      p.offset[0] = 0
-      p.offset[1] = 0
-    })
-    a.root.x = 0
-    a.root.y = 0
-    a.root.rotation = 0
-    a.root.scaleX = 1
-    a.root.scaleY = 1
-  })
-  if (thumb) {
-    gsap.killTweensOf(thumb)
-    thumb.opacity = 0
-    thumb.scale = 0.6
-    thumb.rotation = 0
-  }
-}
-
-/** 预备动作：先向发力反方向微沉，给主动作一个起势 */
-function anticipate(tl: gsap.core.Timeline, a: SkinActor, at = 0) {
-  tl.to(a.root, { y: 2.2, scaleY: 0.988, duration: 0.13, ease: 'sine.in' }, at)
-    .to(a.root, { y: 0, scaleY: 1, duration: 0.32, ease: 'sine.out' }, at + 0.13)
-}
-
-function play(name: ActorName) {
-  if (leaving.value || !stage) return
-  reset()
-  const a = actors.get(name)!
-  const actor = cast.find((c) => c.key === name)!
-
-  // 狗的台词由设计稿自带的「婚礼见！」气泡承载，点击时高亮该气泡，不叠第二个气泡
-  if (name === 'dog') {
-    bubble.value = ''
-    dogGlow.value = true
-    glowTimer = window.setTimeout(() => (dogGlow.value = false), 1800)
-  } else {
-    showBubble(name, actor.text)
-  }
-  if (reduced.value) return
-
-  const tl = gsap.timeline()
-  activeTl = tl
-
-  if (name === 'bride') {
-    // 新娘挥手：预备微沉 → 上臂外展 → 前臂绕肘抬起 → 递减幅度往复 → 弹性回位
-    const arm = findPart(a, 'arm')
-    anticipate(tl, a)
-    tl.to(a.root, { rotation: deg(-2.6), x: -1.8, duration: 0.26, ease: 'power2.out' }, 0.13)
-    // 上臂外展 48°、前臂绕肘 112°、手腕 14°：前臂举到头侧竖直向上，
-    // 肘部皮肤由蒙皮连续弯曲，不出现断缝
-    tl.to(arm.angles, { 0: deg(-48), duration: 0.3, ease: 'power2.out' }, 0.12)
-      .to(arm.angles, { 1: deg(-112), duration: 0.44, ease: 'power2.out' }, 0.16)
-      .to(arm.angles, { 2: deg(-14), duration: 0.3, ease: 'power2.out' }, 0.3)
-    // 挥手：前臂与手腕错相往复，幅度递减
-    tl.to(arm.angles, {
-      keyframes: [
-        { 1: deg(-98), 2: deg(-30), duration: 0.17, ease: 'sine.inOut' },
-        { 1: deg(-124), 2: deg(-2), duration: 0.17, ease: 'sine.inOut' },
-        { 1: deg(-102), 2: deg(-26), duration: 0.17, ease: 'sine.inOut' },
-        { 1: deg(-120), 2: deg(-6), duration: 0.17, ease: 'sine.inOut' },
-        { 1: deg(-108), 2: deg(-16), duration: 0.17, ease: 'sine.inOut' },
-      ],
-    }, 0.62)
-    tl.to(a.root, { rotation: deg(-1.1), x: -0.8, duration: 0.5, ease: 'sine.inOut' }, 0.68)
-      .to(a.root, { rotation: 0, x: 0, duration: 0.62, ease: 'elastic.out(1, 0.8)' }, 1.42)
-    // 收势：先平滑放下大角度，再由小幅度弹性余震归位
-    tl.to(arm.angles, { 1: deg(-26), 2: deg(-4), duration: 0.4, ease: 'power2.inOut' }, 1.46)
-      .to(arm.angles, { 0: 0, duration: 0.46, ease: 'elastic.out(1, 0.7)' }, 1.5)
-      .to(arm.angles, { 1: 0, duration: 0.46, ease: 'elastic.out(1, 0.62)' }, 1.86)
-      .to(arm.angles, { 2: 0, duration: 0.46, ease: 'elastic.out(1, 0.62)' }, 1.92)
-  } else if (name === 'groom') {
-    // 新郎点赞：预备收手 → 肘部内收、前臂折到胸前 → 手型换成竖拇指并轻脉冲 → 弹性回位
-    // 整条手臂都留在自己的立绘范围内（肘 x≈130、腕 x≈124），不伸进新娘的区域；
-    // 前臂方向对准正上方（偏内 4°），竖拇指精灵的袖口才能贴合前臂、拇指朝上。
-    const arm = findPart(a, 'arm')
-    const hand = findPart(a, 'hand')
-    liftGroomArm = true
-    anticipate(tl, a)
-    tl.to(arm.angles, { 0: deg(-6), duration: 0.12, ease: 'sine.in' }, 0)
-      .to(arm.angles, { 0: deg(20), duration: 0.34, ease: 'power2.out' }, 0.13)
-      .to(arm.angles, { 1: deg(156), duration: 0.56, ease: 'power1.out' }, 0.16)
-      .to(a.root, { rotation: deg(-1.6), y: -1.8, duration: 0.22, ease: 'power2.out' }, 0.16)
-      .to(a.root, { rotation: 0, y: 0, duration: 0.5, ease: 'elastic.out(1, 0.8)' }, 0.4)
-    // 手型切换：原手在同一根腕骨上退场，竖拇指手同时弹出 —— 两者挂点相同，不会产生重影
-    if (thumb) {
-      tl.to(hand, { opacity: 0, duration: 0.09, ease: 'sine.in' }, 0.56)
-      tl.to(thumb, { opacity: 1, scale: 1, duration: 0.22, ease: 'back.out(2.2)' }, 0.58)
-        .to(thumb, { scale: 1.14, duration: 0.16, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.82)
-        .to(thumb, { opacity: 0, scale: 0.7, duration: 0.14, ease: 'sine.in' }, 1.16)
-      tl.to(hand, { opacity: 1, duration: 0.12, ease: 'sine.out' }, 1.22)
-    }
-    tl.to(arm.angles, { 1: deg(26), duration: 0.44, ease: 'power1.inOut' }, 1.24)
-      .to(arm.angles, { 0: 0, duration: 0.46, ease: 'elastic.out(1, 0.62)' }, 1.62)
-      .to(arm.angles, { 1: 0, duration: 0.46, ease: 'elastic.out(1, 0.62)' }, 1.68)
-    tl.call(() => { liftGroomArm = false }, [], 2.16)
-  } else if (name === 'cat') {
-    // 猫咪低头舔爪：头颈压低 + 前爪抬到胸前 + 舔的错相往复 + 尾巴延迟慢摆
-    const head = findPart(a, 'head')
-    const paw = findPart(a, 'paw')
-    const tail = findPart(a, 'tail')
-    anticipate(tl, a)
-    tl.to(a.root, { rotation: deg(2.6), scaleY: 0.982, duration: 0.3, ease: 'power2.out' }, 0.13)
-    // 头：绕颈骨前倾 + 整条链下沉，锚定带被拉伸成「脖子压低」而不是脱开
-    tl.to(head.angles, { 0: deg(20), duration: 0.38, ease: 'power2.out' }, 0.14)
-      .to(head.offset, { 1: 13, duration: 0.38, ease: 'power2.out' }, 0.14)
-    // 前爪：上段外摆、下段回折，爪子抬到胸前
-    tl.to(paw.angles, { 0: deg(-40), duration: 0.34, ease: 'power3.out' }, 0.16)
-      .to(paw.angles, { 1: deg(102), duration: 0.38, ease: 'power3.out' }, 0.2)
-    // 舔：头与爪以不同周期小幅往复，幅度递减
-    tl.to(head.angles, {
-      keyframes: [
-        { 0: deg(24), duration: 0.14, ease: 'sine.inOut' },
-        { 0: deg(17), duration: 0.14, ease: 'sine.inOut' },
-        { 0: deg(22), duration: 0.14, ease: 'sine.inOut' },
-        { 0: deg(18), duration: 0.14, ease: 'sine.inOut' },
-      ],
-    }, 0.56)
-    tl.to(paw.angles, {
-      keyframes: [
-        { 1: deg(110), duration: 0.14, ease: 'sine.inOut' },
-        { 1: deg(98), duration: 0.14, ease: 'sine.inOut' },
-        { 1: deg(108), duration: 0.14, ease: 'sine.inOut' },
-        { 1: deg(100), duration: 0.14, ease: 'sine.inOut' },
-      ],
-    }, 0.6)
-    // 尾巴二次运动：三节骨骼依次延迟，整条尾巴弯曲摆动而不是刚性转动
-    tl.to(tail.angles, {
-      keyframes: [
-        { 0: deg(-7), duration: 0.24, ease: 'sine.out' },
-        { 0: deg(6), duration: 0.3, ease: 'sine.inOut' },
-        { 0: deg(-5), duration: 0.3, ease: 'sine.inOut' },
-        { 0: deg(3), duration: 0.28, ease: 'sine.inOut' },
-        { 0: 0, duration: 0.34, ease: 'power2.out' },
-      ],
-    }, 0.32)
-    tl.to(tail.angles, {
-      keyframes: [
-        { 1: deg(-10), duration: 0.26, ease: 'sine.out' },
-        { 1: deg(9), duration: 0.32, ease: 'sine.inOut' },
-        { 1: deg(-7), duration: 0.3, ease: 'sine.inOut' },
-        { 1: deg(4), duration: 0.28, ease: 'sine.inOut' },
-        { 1: 0, duration: 0.34, ease: 'power2.out' },
-      ],
-    }, 0.4)
-    tl.to(tail.angles, {
-      keyframes: [
-        { 2: deg(-13), duration: 0.28, ease: 'sine.out' },
-        { 2: deg(12), duration: 0.34, ease: 'sine.inOut' },
-        { 2: deg(-9), duration: 0.3, ease: 'sine.inOut' },
-        { 2: deg(5), duration: 0.28, ease: 'sine.inOut' },
-        { 2: 0, duration: 0.34, ease: 'power2.out' },
-      ],
-    }, 0.48)
-    tl.to(head.angles, { 0: 0, duration: 0.6, ease: 'elastic.out(1, 0.74)' }, 1.2)
-      .to(head.offset, { 1: 0, duration: 0.6, ease: 'elastic.out(1, 0.74)' }, 1.2)
-      .to(paw.angles, { 0: 0, duration: 0.6, ease: 'elastic.out(1, 0.7)' }, 1.2)
-      .to(paw.angles, { 1: 0, duration: 0.6, ease: 'elastic.out(1, 0.7)' }, 1.24)
-      .to(a.root, { rotation: 0, scaleY: 1, duration: 0.6, ease: 'elastic.out(1, 0.8)' }, 1.2)
-  } else {
-    // 点狗狗：新娘侧身伸手摸狗头 → 狗头下压回弹 + 摇尾 → 弹性归位
-    const bp = actors.get('bride')!
-    const bArm = findPart(bp, 'arm')
-    const head = findPart(a, 'head')
-    const tail = findPart(a, 'tail')
-    anticipate(tl, bp)
-    // 新娘的手臂要画在狗的上面
-    liftBrideArm = true
-    tl.to(bp.root, { rotation: deg(4.2), x: 8, duration: 0.32, ease: 'power2.out' }, 0.13)
-    tl.to(bArm.angles, { 0: deg(-46), duration: 0.34, ease: 'power3.out' }, 0.15)
-      .to(bArm.angles, { 1: deg(-14), duration: 0.36, ease: 'power3.out' }, 0.2)
-      .to(bArm.angles, { 2: deg(-12), duration: 0.36, ease: 'power3.out' }, 0.24)
-    tl.to(a.root, { y: 2, scaleY: 0.99, duration: 0.22, ease: 'sine.out' }, 0.3)
-    tl.to(head.angles, { 0: deg(9), duration: 0.24, ease: 'power2.out' }, 0.34)
-      .to(head.offset, { 1: 5, duration: 0.24, ease: 'power2.out' }, 0.34)
-    // 摇尾：两节骨骼错相，尾巴整条弯曲
-    tl.to(tail.angles, {
-      keyframes: [
-        { 0: deg(16), duration: 0.16, ease: 'sine.out' },
-        { 0: deg(-12), duration: 0.18, ease: 'sine.inOut' },
-        { 0: deg(13), duration: 0.18, ease: 'sine.inOut' },
-        { 0: deg(-8), duration: 0.18, ease: 'sine.inOut' },
-        { 0: 0, duration: 0.26, ease: 'power2.out' },
-      ],
-    }, 0.36)
-    tl.to(tail.angles, {
-      keyframes: [
-        { 1: deg(22), duration: 0.18, ease: 'sine.out' },
-        { 1: deg(-18), duration: 0.2, ease: 'sine.inOut' },
-        { 1: deg(18), duration: 0.2, ease: 'sine.inOut' },
-        { 1: deg(-10), duration: 0.2, ease: 'sine.inOut' },
-        { 1: 0, duration: 0.26, ease: 'power2.out' },
-      ],
-    }, 0.42)
-    tl.to(head.angles, { 0: 0, duration: 0.55, ease: 'elastic.out(1, 0.62)' }, 0.62)
-      .to(head.offset, { 1: 0, duration: 0.55, ease: 'elastic.out(1, 0.62)' }, 0.62)
-      .to(a.root, { y: 0, scaleY: 1, duration: 0.55, ease: 'elastic.out(1, 0.8)' }, 0.62)
-      .to(bArm.angles, { 0: 0, duration: 0.58, ease: 'elastic.out(1, 0.74)' }, 0.98)
-      .to(bArm.angles, { 1: 0, duration: 0.58, ease: 'elastic.out(1, 0.74)' }, 1.0)
-      .to(bArm.angles, { 2: 0, duration: 0.58, ease: 'elastic.out(1, 0.74)' }, 1.02)
-      .to(bp.root, { rotation: 0, x: 0, duration: 0.58, ease: 'elastic.out(1, 0.8)' }, 0.98)
-    tl.call(() => { liftBrideArm = false }, [], 1.6)
-  }
-}
-
-function playHeart() {
-  if (leaving.value || !stage) return
-  reset()
-  showBubble('heart', '我们结婚啦！')
-  const mark = rootEl.value?.querySelector<HTMLElement>('.cover__heart-mark')
-  if (mark && !reduced.value) {
-    gsap.fromTo(mark, { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1.5, duration: 0.3, yoyo: true, repeat: 1, ease: 'sine.inOut' })
-    gsap.to(mark, { opacity: 0, duration: 0.3, delay: 0.72 })
-  }
-  if (reduced.value) return
-  const g = actors.get('groom')!, b = actors.get('bride')!
-  const tl = gsap.timeline()
-  activeTl = tl
-  tl.to(g.root, { y: 1.8, scaleY: 0.99, duration: 0.12, ease: 'sine.in' }, 0)
-    .to(b.root, { y: 1.8, scaleY: 0.99, duration: 0.12, ease: 'sine.in' }, 0)
-    .to(g.root, { y: 0, scaleY: 1, duration: 0.3, ease: 'sine.out' }, 0.12)
-    .to(b.root, { y: 0, scaleY: 1, duration: 0.3, ease: 'sine.out' }, 0.12)
-    .to(g.root, { x: 9, rotation: deg(-2.4), scaleY: 1.01, duration: 0.36, ease: 'power2.out' }, 0.12)
-    .to(b.root, { x: -9, rotation: deg(2.4), scaleY: 1.01, duration: 0.36, ease: 'power2.out' }, 0.12)
-    .to(g.root, { x: 0, rotation: 0, scaleY: 1, duration: 0.62, ease: 'elastic.out(1, 0.76)' }, 0.72)
-    .to(b.root, { x: 0, rotation: 0, scaleY: 1, duration: 0.62, ease: 'elastic.out(1, 0.76)' }, 0.72)
-}
-
-/** 每帧：把精灵挂到骨骼上，重建绘制列表，渲染 */
-function frame() {
-  if (!stage || !ready.value) return
-  const g = actors.get('groom')
-  if (g && thumb) {
-    const arm = findPart(g, 'arm')
-    // 竖拇指手挂在腕骨上，随前臂一起运动；袖口朝向肘部，拇指朝上
-    const rig = stage.boneTransform(arm, arm.mesh.chain.length - 1)
-    const [x, y] = applyRigid(rig, 157, 341)
-    thumb.x = x
-    thumb.y = y
-    const fore = stage.boneTransform(arm, 2)
-    const [ex, ey] = applyRigid(fore, arm.mesh.chain[1][0], arm.mesh.chain[1][1])
-    const [wx, wy] = applyRigid(fore, arm.mesh.chain[2][0], arm.mesh.chain[2][1])
-    // 精灵贴图的袖口在下方、拇指在上方：转 90° 让袖口对准前臂，拇指顺着前臂指出去
-    thumb.rotation = Math.atan2(wy - ey, wx - ex) + Math.PI / 2 + thumbPose.bias
-  }
-  items.length = 0
-  // 需要抬到最上层的手臂：新郎点赞时压在最上面；点狗时新娘的手臂要盖住狗
-  const lifted: DrawItem[] = []
-  const liftedTop: DrawItem[] = []
-  for (const name of ORDER) {
-    const a = actors.get(name)
-    if (!a) continue
-    items.push({ kind: 'quad', actor: a, layer: 'under' })
-    items.push({ kind: 'quad', actor: a, layer: 'body' })
-    for (const p of a.parts) {
-      p.dirty = true
-      if (liftGroomArm && name === 'groom' && (p.id === 'arm' || p.id === 'hand')) {
-        liftedTop.push({ kind: 'part', actor: a, part: p })
-        continue
-      }
-      if (liftBrideArm && name === 'bride' && p.id === 'arm') {
-        lifted.push({ kind: 'part', actor: a, part: p })
-        continue
-      }
-      items.push({ kind: 'part', actor: a, part: p })
-    }
-    if (name === 'groom' && thumb) {
-      const sp: DrawItem = { kind: 'sprite', actor: a, sprite: thumb }
-      if (liftGroomArm) liftedTop.push(sp)
-      else items.push(sp)
-    }
-  }
-  for (const it of lifted) items.push(it)
-  for (const it of liftedTop) items.push(it)
-  stage.render(items)
-}
-
-function measure() {
-  const canvas = canvasEl.value
-  const host = canvas?.parentElement
-  if (!stage || !canvas || !host) return
-  const r = host.getBoundingClientRect()
-  stage.resize(r.width, r.height, Math.min(window.devicePixelRatio || 1, 3))
-  for (const [name, a] of actors) {
-    const box = BOXES[name]
-    a.boxX = box.left * stage.stageW
-    a.boxY = box.top * stage.stageH
-    a.boxW = box.width * stage.stageW
-    a.boxH = box.height * stage.stageH
-  }
-}
-
-onMounted(async () => {
-  reduced.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  dismissBoot()
-
-  const canvas = canvasEl.value
-  if (!canvas) return
-  try {
-    stage = new SkinStage(canvas)
-  } catch {
-    fallback.value = true
+  if (stampCount.value > 0) {
+    void router.push({ name: 'story' })
     return
   }
 
-  try {
-    const names = ORDER
-    const loaded = await Promise.all(names.map((n) => loadCast(base, n)))
-    const host = canvas.parentElement!
-    const r = host.getBoundingClientRect()
-    stage.resize(r.width, r.height, Math.min(window.devicePixelRatio || 1, 3))
-    names.forEach((n, i) => {
-      actors.set(n, createActor(loaded[i], BOXES[n], stage!.stageW, stage!.stageH))
-    })
-
-    const texJobs: Promise<void>[] = []
-    for (const n of names) {
-      texJobs.push(stage.loadTexture(`${n}/under`, `${base}cover/skin/${n}-under.png`))
-      texJobs.push(stage.loadTexture(`${n}/body`, `${base}cover/skin/${n}-body.png`))
-      for (const p of loaded[names.indexOf(n)].manifest.parts) {
-        texJobs.push(stage.loadTexture(`${n}/${p.id}`, `${base}cover/skin/${p.tex}`))
-      }
-    }
-    texJobs.push(stage.loadTexture('thumb-hand', `${base}cover/rig/thumb-hand.png`))
-    await Promise.all(texJobs)
-
-    thumb = { tex: 'thumb-hand', w: 34, h: 42, x: 157, y: 341, scale: 0.6, rotation: 0, opacity: 0 }
-  } catch (e) {
-    console.error('[cover] L3 蒙皮资源加载失败，回退到静态立绘', e)
-    stage?.dispose()
-    stage = null
-    fallback.value = true
+  stampInvitation(true)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    void router.push({ name: 'story' })
     return
   }
 
-  ready.value = true
-  measure()
-  resizeObserver = new ResizeObserver(() => measure())
-  resizeObserver.observe(canvas.parentElement!)
-  gsap.ticker.add(frame)
-
-  if (!reduced.value) {
-    const root = rootEl.value
-    if (root) {
-      gsap.fromTo(root.querySelector('.cover__canvas'), { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.out' })
-    }
-    // 呼吸式待机：四只角色周期与相位刻意错开，避免机械同频
-    ORDER.forEach((name, i) => {
-      const a = actors.get(name)!
-      idleTweens.push(gsap.to(a.root, {
-        y: -1.4, scaleY: 1.006, rotation: deg(i % 2 ? 0.35 : -0.35),
-        duration: 3.2 + i * 0.41, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: i * 0.31,
-      }))
-      idleTweens.push(gsap.to(a.root, {
-        x: i % 2 ? 0.7 : -0.7,
-        duration: 4.6 + i * 0.33, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.6 + i * 0.24,
-      }))
-    })
-    // 尾巴待机：三节骨骼依次错相，尾巴持续轻摆（蒙皮弯曲，不是刚性转动）
-    const catTail = findPart(actors.get('cat')!, 'tail')
-    ;[0, 1, 2].forEach((k) => {
-      idleTweens.push(gsap.to(catTail.angles, {
-        [k]: deg(k === 0 ? 5 : k === 1 ? 8 : 11),
-        duration: 2.5 + k * 0.21, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.2 + k * 0.19,
-      }))
-    })
-    const dogTail = findPart(actors.get('dog')!, 'tail')
-    ;[0, 1].forEach((k) => {
-      idleTweens.push(gsap.to(dogTail.angles, {
-        [k]: deg(k === 0 ? 9 : 13),
-        duration: 1.7 + k * 0.23, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.15 + k * 0.16,
-      }))
-    })
-    // 猫头待机：轻微歪头
-    idleTweens.push(gsap.to(findPart(actors.get('cat')!, 'head').angles, {
-      0: deg(2.2), duration: 3.9, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.5,
-    }))
-    idleTweens.push(gsap.to(findPart(actors.get('dog')!, 'head').angles, {
-      0: deg(-2.4), duration: 4.3, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 0.8,
-    }))
-  }
-})
-
-onUnmounted(() => {
-  gsap.ticker.remove(frame)
-  resizeObserver?.disconnect()
-  idleTweens.forEach((t) => t.kill())
-  idleTweens = []
-  activeTl?.kill()
-  stage?.dispose()
-  stage = null
-  window.clearTimeout(bubbleTimer)
-  window.clearTimeout(glowTimer)
-})
-
-/** 调试探针：供验收脚本读取蒙皮后的真实顶点坐标 */
-function probe(): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const [name, a] of actors) {
-    out[name] = {
-      root: { x: a.root.x, y: a.root.y, rotation: a.root.rotation, scaleX: a.root.scaleX, scaleY: a.root.scaleY },
-      parts: a.parts.map((p) => ({
-        id: p.id,
-        angles: Array.from(p.angles),
-        offset: [p.offset[0], p.offset[1]],
-        positions: Array.from(p.positions),
-        rest: p.mesh.vertices.flatMap((v) => [v.x, v.y]),
-      })),
-    }
-  }
-  out.thumb = thumb ? { x: thumb.x, y: thumb.y, scale: thumb.scale, rotation: thumb.rotation, opacity: thumb.opacity } : null
-  out.liftBrideArm = liftBrideArm
-  out.liftGroomArm = liftGroomArm
-  return out
+  entryTimer = window.setTimeout(() => void router.push({ name: 'story' }), stampDuration + 180)
 }
-if (typeof window !== 'undefined') {
-  const w = window as unknown as Record<string, unknown>
-  w.__coverProbe = probe
-  /** 验收用：冻结待机动画并归位，得到严格的静止姿态 */
-  w.__coverFreeze = () => {
-    idleTweens.forEach((t) => t.kill())
-    idleTweens = []
-    reset()
-    return true
+
+function stampInvitation(automatic = false) {
+  if (entering.value && !automatic) return
+  interaction++
+  stampCount.value++
+  hint.value = automatic
+    ? '盖好收信戳了，正在翻开请柬。'
+    : '盖好收信戳了。翻进去，看看这封信从哪儿寄来。'
+}
+
+function sendWind(direction = 1) {
+  interaction++
+  hint.value = '风来了。也可以横拂舞台，让花瓣往另一边飘。'
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    wind.value = { id: interaction, direction }
   }
 }
+
+function beginSwipe(event: TouchEvent) {
+  const touch = event.touches[0]
+  if (!touch || event.touches.length !== 1) {
+    start = undefined
+    return
+  }
+
+  const bounds = stage.value?.getBoundingClientRect()
+  const overStage = !!bounds && touch.clientX >= bounds.left && touch.clientX <= bounds.right &&
+    touch.clientY >= bounds.top && touch.clientY <= bounds.bottom
+  start = { touch, overStage }
+}
+
+function finishSwipe(event: TouchEvent) {
+  const gesture = start
+  start = undefined
+  if (!gesture) return
+
+  const end = Array.from(event.changedTouches).find(touch => touch.identifier === gesture.touch.identifier)
+  if (!end) return
+
+  const x = end.clientX - gesture.touch.clientX
+  const y = end.clientY - gesture.touch.clientY
+  if (y < -55 && Math.abs(x) < 45) enter()
+  else if (gesture.overStage && Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.2) sendWind(Math.sign(x))
+}
+onUnmounted(() => window.clearTimeout(entryTimer))
 </script>
 
 <template>
-  <div
-    ref="rootEl"
-    class="cover"
-    :class="{ 'is-leaving': leaving }"
-    @wheel.passive="onWheel"
-    @touchstart.passive="onTouchStart"
-    @touchend.passive="onTouchEnd"
-  >
-    <div class="cover__canvas">
-      <img class="cover__bg" :src="base + 'cover/bg-clean.webp'" alt="我们结婚啦 · 2027.06.12 迎宾剧场" />
-
-      <!-- L3 蒙皮舞台：全部角色画在这一张画布上，遮挡顺序由脚本控制 -->
-      <canvas v-show="!fallback" ref="canvasEl" class="cover__stage" aria-hidden="true"></canvas>
-
-      <!-- WebGL 不可用时的降级：静态立绘，交互与台词照常 -->
-      <template v-if="fallback">
-        <img
-          v-for="item in cast"
-          :key="'fb-' + item.key"
-          class="cover__fallback"
-          :style="{
-            left: BOXES[item.key].left * 100 + '%',
-            top: BOXES[item.key].top * 100 + '%',
-            width: BOXES[item.key].width * 100 + '%',
-            height: BOXES[item.key].height * 100 + '%',
-          }"
-          :src="base + 'cover/cast/' + item.key + '.png'"
-          :alt="item.role + item.name"
-          draggable="false"
-        />
-      </template>
-
-      <button
-        v-for="item in cast"
-        :key="item.key"
-        type="button"
-        class="actor"
-        :data-actor="item.key"
-        :style="{
-          left: BOXES[item.key].left * 100 + '%',
-          top: BOXES[item.key].top * 100 + '%',
-          width: BOXES[item.key].width * 100 + '%',
-          height: BOXES[item.key].height * 100 + '%',
-        }"
-        :aria-label="item.role + item.name + '，点一下打招呼'"
-        @click="play(item.key)"
-      >
-        <span class="actor__tag"><i>{{ item.role }}</i><b>{{ item.name }}</b></span>
+  <main class="cover" aria-labelledby="cover-title"
+    @touchstart.passive="beginSwipe"
+    @touchend.passive="finishSwipe"
+    @touchcancel.passive="start = undefined"
+    @wheel.passive="$event.deltaY > 28 && enter()">
+    <div class="cover__paper">
+      <img class="cover__bg" :src="base + 'cover/bg-clean.webp'" alt="" fetchpriority="high">
+      <header class="cover__heading">
+        <time class="cover__date" :datetime="wedding.dateStamp.replaceAll('.', '-')">{{ wedding.dateStamp }}</time>
+        <h1 id="cover-title" class="cover__title">我们结婚啦</h1>
+      </header>
+      <div ref="stage" class="cover__scene" aria-hidden="true">
+        <img class="cover__cloud cover__cloud--low" :src="base + 'cover/cloud-low.webp'" alt="">
+        <img class="cover__cloud cover__cloud--high" :src="base + 'cover/cloud-high.webp'" alt="">
+        <span class="cover__mill">
+          <img ref="rotor" class="cover__rotor" :src="base + 'cover/windmill-rotor.webp'" alt="">
+        </span>
+        <span class="cover__light"></span>
+        <span class="cover__water">
+          <i v-for="index in 3" :key="index"></i>
+        </span>
+        <span class="cover__drift">
+          <i v-for="index in 4" :key="index" class="petal"></i>
+        </span>
+        <span v-if="wind" :key="wind.id" class="cover__gust" :class="{ 'from-right': wind.direction < 0 }"
+          @animationend.self="wind = undefined">
+          <i v-for="index in 6" :key="index" class="petal"></i>
+        </span>
+      </div>
+      <button type="button" class="cover__stamp" aria-label="点邮票，盖收信戳" :aria-disabled="entering" @click="stampInvitation()"></button>
+      <span v-if="stampCount" :key="stampCount" class="cover__postmark" :style="{ '--stamp-duration': stampDuration + 'ms' }">
+        <strong>已收信</strong><small>06 · 12</small>
+      </span>
+      <p class="cover__reply">婚礼见！</p>
+      <button type="button" class="cover__windmill" aria-label="点风车，送一阵风" @click="sendWind()"></button>
+      <button v-for="actor in actors" :key="actor" type="button" class="actor"
+        :class="{ 'is-turning': turns[actor], 'is-partner': turns[actor]?.partner }"
+        :data-actor="actor" :data-pose="poses[actor]" :aria-disabled="Boolean(turns[actor])"
+        :aria-label="cast[actor].role + ' ' + cast[actor].name + '，翻换动作'" @click="flip(actor)">
+        <span class="actor__shadow" aria-hidden="true"></span>
+        <span class="actor__leaf" aria-hidden="true" @animationend.self="finishTurn(actor, $event)">
+          <span v-for="face in faces(actor)" v-show="face.reverse || face.pose === poses[actor]" :key="face.key"
+            class="actor__face" :class="{ 'actor__reverse': face.reverse }"
+            :style="{ '--portrait': 'url(' + picture(actor, face.pose) + ')' }">
+            <template v-if="turns[actor] && (face.reverse || face.pose === poses[actor])">
+              <span v-for="layer in stockLayers" :key="layer" class="actor__stock"
+                :style="{ '--stock-depth': -layer / stockLayers }"></span>
+            </template>
+            <span class="actor__print">
+              <img :src="picture(actor, face.pose)" alt="" draggable="false">
+            </span>
+          </span>
+        </span>
+        <span class="actor__tag" aria-hidden="true">
+          <span class="actor__plate">
+            <img class="actor__plate-art" :src="base + 'cover/nameplates/' + actor + '.webp'" alt="" draggable="false">
+            <strong class="actor__name">{{ cast[actor].name }}</strong>
+          </span>
+        </span>
       </button>
-
-      <button type="button" class="cover__heart" aria-label="点一点，我们结婚啦" @click="playHeart">
-        <svg class="cover__heart-mark" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 20.4S4.6 15.6 4.6 10.4C4.6 7.2 6.9 5.3 9.4 5.3c1.6 0 2.9.9 3.6 2.1.7-1.2 2-2.1 3.6-2.1 2.5 0 4.8 1.9 4.8 5.1 0 5.2-7.4 10-7.4 10z" fill="none" stroke="#773438" stroke-width="1.8" stroke-linejoin="round" />
-        </svg>
+      <span class="cover__nearby" aria-hidden="true">
+        <i class="petal"></i><i class="petal"></i>
+      </span>
+      <button type="button" class="cover__heart" aria-label="爱心，翻开新人的合拍立绘"
+        :aria-disabled="Boolean(turns.groom || turns.bride)" @click="flip('heart')"></button>
+      <p class="cover__hint" role="status">{{ hint }}</p>
+      <button type="button" class="cover__enter" aria-label="参加婚礼，翻开我们的故事" :aria-disabled="entering" @click="enter">
+        参加婚礼
       </button>
-
-      <div v-if="dogGlow" class="cover__dog-glow" aria-hidden="true"></div>
-
-      <Transition name="bubble">
-        <div v-if="bubble" class="cover__bubble" :class="'cover__bubble--' + bubbleAt" role="status">{{ bubble }}</div>
-      </Transition>
-
-      <button
-        type="button"
-        class="cover__enter"
-        :aria-label="'参加婚礼，' + info.date"
-        @click="enter"
-      ></button>
     </div>
-  </div>
+  </main>
 </template>
 
 <style scoped>
 .cover {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
   background: #f7f1e7;
-  transition: opacity 0.42s ease, transform 0.42s ease;
 }
-.cover.is-leaving { opacity: 0; transform: scale(1.04); }
-
-.cover__canvas {
+.cover__paper {
   position: relative;
-  flex: none;
-  width: min(var(--app-width, 100%), calc(100dvh * 0.4621));
+  width: min(100%, max(300px, 46.21dvh));
   aspect-ratio: 390 / 844;
   container-type: inline-size;
   user-select: none;
-  -webkit-user-select: none;
 }
-.cover__bg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-
-.cover__stage {
+.cover__bg { width: 100%; height: 100%; pointer-events: none; }
+.cover__heading {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 68% 33% at 56% 0%, #b567561a, transparent 90%);
+  pointer-events: none;
+}
+.cover__heading::after {
+  content: '';
+  position: absolute;
+  inset: 26.62% 43.6% auto;
+  height: 1px;
+  background: linear-gradient(90deg, #a17652, #e7c896 48%, #a17652);
+}
+.cover__date, .cover__title, .cover__reply {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  white-space: nowrap;
+}
+.cover__date {
+  inset: 11.85% 30% auto;
+  height: 3.27%;
+  color: #654c3a;
+  font: 500 5.8cqw/1 Georgia, "Times New Roman", serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: .055em;
+}
+.cover__title {
+  inset: 16.3% 3% auto;
+  height: 8.15%;
+  color: #632f35;
+  text-shadow: 0 1px #fff7e6bf;
+  font: 700 14.45cqw/1 var(--serif);
+  letter-spacing: .075em;
+  text-indent: .075em;
+}
+.cover__reply {
+  inset: 50.35% 3.8% auto 73.65%;
+  z-index: 1;
+  height: 4.65%;
+  color: #743732;
+  font: 700 4.6cqw/1 var(--serif);
+  text-indent: .2em;
+  pointer-events: none;
+}
+.actor, .cover__enter, .cover__heart, .cover__stamp, .cover__windmill {
+  position: absolute;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.actor {
+  --stock-thickness: .95cqw;
+  --flip-duration: 1480ms;
+  --flip-delay: 0ms;
+  perspective: 143cqw;
+  perspective-origin: center;
+  z-index: 2;
+}
+.actor:focus-visible, .cover button:focus-visible { outline: 2px solid #773438; outline-offset: 2px; }
+.actor[data-actor="cat"] { --tag-offset: 1.79cqw; --tag-delay: .21s; left: 9.744%; top: 56.28%; width: 21.538%; height: 16.943%; z-index: 3; }
+.actor[data-actor="groom"] { --tag-delay: .3s; left: 27.692%; top: 42.654%; width: 21.538%; height: 31.398%; }
+.actor[data-actor="bride"] { --tag-delay: .39s; left: 45.641%; top: 41.469%; width: 24.872%; height: 32.583%; }
+.actor[data-actor="dog"] { --tag-offset: 1.28cqw; --tag-delay: .48s; left: 67.949%; top: 55.687%; width: 24.872%; height: 17.772%; z-index: 3; }
+.actor.is-partner { --flip-delay: 135ms; }
+.actor[aria-disabled="true"] { cursor: default; }
+.actor__leaf, .actor__face, .actor__print, .actor__print img, .actor__stock, .actor__shadow {
   position: absolute;
   inset: 0;
   display: block;
+  pointer-events: none;
+}
+.actor__leaf, .actor__face { transform-style: preserve-3d; }
+.actor[data-actor="bride"] .actor__face { inset-inline: -5.66%; }
+.actor.is-turning .actor__face { transform: translateZ(calc(var(--stock-thickness) / 2)); }
+.actor.is-turning .actor__reverse { transform: rotateY(180deg) translateZ(calc(var(--stock-thickness) / 2)); }
+.actor__print, .actor__stock { backface-visibility: hidden; }
+.actor__print img { width: 100%; height: 100%; object-fit: fill; }
+.actor__print::after, .actor__stock {
+  mask: var(--portrait) center / 100% 100% no-repeat;
+}
+.actor__print::after {
+  position: absolute;
+  inset: 0;
+  background: url('../assets/paper-grain.webp') center / 30cqw auto;
+  mix-blend-mode: multiply;
+  opacity: .23;
+  content: '';
+}
+.actor__stock {
+  background: linear-gradient(160deg, #bcb098, #9a8974 68%, #7b6b59);
+  transform: translateZ(calc(var(--stock-thickness) * var(--stock-depth)));
+}
+.actor__shadow {
+  inset: auto 9% 2%;
+  height: 8%;
+  opacity: 0;
+  background: radial-gradient(ellipse, #4d3b3770, transparent 72%);
+}
+.actor.is-turning .actor__leaf {
+  animation: portrait-flip var(--flip-duration) cubic-bezier(.43, .09, .33, 1) var(--flip-delay) both;
+}
+.actor.is-turning .actor__shadow {
+  animation: portrait-shadow var(--flip-duration) ease-in-out var(--flip-delay) both;
+}
+@keyframes portrait-flip {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(180deg); }
+}
+@keyframes portrait-shadow {
+  from, to { opacity: 0; transform: scaleX(1); }
+  42% { opacity: .63; transform: scaleX(.37); }
+}
+.actor__tag {
+  --plate-ink: #633733;
+  position: absolute;
+  top: calc(100% + var(--tag-offset, 0px) - 8px);
+  left: calc(50% - 8.55cqw);
+  width: 17.1cqw;
+  animation: tag-arrival .64s cubic-bezier(.2, .68, .33, 1) var(--tag-delay) backwards;
+}
+.actor:is([data-actor="cat"], [data-actor="dog"]) .actor__tag { --plate-ink: #304d42; }
+.actor__plate {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: max(35px, 9.8cqw);
+  padding-top: 12%;
+  color: var(--plate-ink);
+}
+.actor__plate-art {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: fill;
+  filter: drop-shadow(0 1px 1px #5e423d45);
   pointer-events: none;
 }
-
-.cover__fallback { position: absolute; display: block; object-fit: fill; pointer-events: none; }
-
-/* 角色热区：只负责点击与无障碍，形象由画布绘制 */
-.actor {
-  position: absolute;
-  z-index: 2;
-  display: block;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+.actor__name {
+  position: relative;
+  z-index: 1;
+  font: 600 max(15px, 4.55cqw)/1.05 "Kaiti SC", STKaiti, KaiTi, var(--serif);
+  letter-spacing: .09em;
+  text-indent: .09em;
+  white-space: nowrap;
 }
-.actor:focus-visible { outline: 2px solid #8b543e; outline-offset: 2px; border-radius: 8px; }
-
-/* 名牌：极简压印纸签，常驻但不遮挡角色 */
-.actor__tag {
+.actor:is([data-actor="cat"], [data-actor="dog"]) .actor__name {
+  font-family: Baskerville, "Baskerville Old Face", "Palatino Linotype", Palatino, serif;
+  font-size: max(13px, 3.85cqw);
+  letter-spacing: .07em;
+  text-indent: .07em;
+}
+.actor:active .actor__plate { translate: 0 .55px; }
+@keyframes tag-arrival {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.cover__scene {
   position: absolute;
-  z-index: 4;
-  left: 50%;
-  bottom: -5.2%;
+  inset: 30.5% 0 25%;
+  clip-path: inset(0 1.2% 0 round 48% 48% 4% 4% / 44% 44% 4% 4%);
+  pointer-events: none;
+}
+.cover__cloud, .cover__mill { position: absolute; }
+.cover__cloud {
+  opacity: .97;
+  filter: drop-shadow(0 1px 1px #54605727);
+  animation: cloud-glide var(--cloud-period) ease-in-out var(--cloud-delay) infinite alternate;
+}
+.cover__cloud--low {
+  left: 16%;
+  top: 19.2%;
+  width: 29%;
+  --drift-x: 6.1cqw;
+  --drift-y: 1.3cqw;
+  --cloud-period: 17s;
+  --cloud-delay: -8.4s;
+}
+.cover__cloud--high {
+  left: 45.3%;
+  top: 11.2%;
+  width: 27.9%;
+  --drift-x: -5.1cqw;
+  --drift-y: .89cqw;
+  --cloud-period: 23s;
+  --cloud-delay: -4.6s;
+}
+.cover__mill {
+  left: 75.15%;
+  top: 30.4%;
+  width: 18.9%;
+  transform: translate(-50%, -50%) scaleX(.93);
+}
+.cover__rotor {
+  width: 100%;
+  transform: rotate(16deg);
+  animation: mill-turn 15.5s linear infinite;
+}
+@keyframes cloud-glide {
+  from { transform: translate(0, 0); }
+  to { transform: translate(var(--drift-x), var(--drift-y)); }
+}
+@keyframes mill-turn {
+  from { transform: rotate(16deg); }
+  to { transform: rotate(376deg); }
+}
+.cover__light {
+  position: absolute;
+  inset: 4% 14% 51%;
+  background: radial-gradient(ellipse at 36% 45%, #ffefc878, transparent 68%);
+  animation: daylight 13s ease-in-out -3s infinite alternate;
+}
+.cover__water {
+  position: absolute;
+  inset: 45.8% 6.7% 27% 30.8%;
+  clip-path: polygon(12% 25%, 61% 3%, 99% 0%, 100% 52%, 88% 82%, 79% 100%, 31% 70%, 0% 42%);
+}
+.cover__water i {
+  position: absolute;
+  width: 26%;
+  height: 5%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #fff2cbbd, #ecf5eb58 47%, transparent 75%);
+  animation: water-glint 6.5s ease-in-out infinite;
+}
+.cover__water i:nth-child(1) { left: 54%; top: 24%; animation-delay: -2s; }
+.cover__water i:nth-child(2) { left: 46%; top: 48%; animation-delay: -4.9s; }
+.cover__water i:nth-child(3) { left: 12%; top: 32%; animation-delay: -.8s; }
+.cover__drift, .cover__gust { position: absolute; inset: 0; }
+.petal {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--petal-width, 1.7cqw);
+  aspect-ratio: 1.65;
+  border-radius: 65% 35% 67% 30%;
+  background: linear-gradient(150deg, #f8e6ce 15%, #edc9ae 59%, #d7a48d);
+  box-shadow: inset 0 .35px #fff1dc, 0 .5px 1px #6a5b482e;
+}
+.cover__drift .petal { animation: petal-drift var(--time, 12s) ease-in-out var(--delay) infinite; }
+.cover__drift .petal:nth-child(1) { --x: 16%; --y: 17%; --delay: -3s; --time: 12.4s; }
+.cover__drift .petal:nth-child(2) { --x: 61%; --y: 16%; --delay: -6.5s; --petal-width: 1.28cqw; }
+.cover__drift .petal:nth-child(3) { --x: 78%; --y: 39%; --delay: -1s; --time: 15s; --petal-width: 1.55cqw; }
+.cover__drift .petal:nth-child(4) { --x: 8%; --y: 50%; --delay: -9s; --time: 16s; --petal-width: 1.4cqw; }
+.cover__gust { animation: wind-pass 2.45s linear both; }
+.cover__gust .petal {
+  width: var(--petal-width, 2.05cqw);
+  opacity: 0;
+  animation: petal-gust var(--time, 1.95s) cubic-bezier(.26, .12, .35, 1) var(--delay) both;
+}
+.cover__gust.from-right { transform: scaleX(-1); }
+.cover__gust .petal:nth-child(1) { --x: 8%; --y: 29%; --delay: 0ms; --travel: 75cqw; --drop: 7cqw; }
+.cover__gust .petal:nth-child(2) { --x: 10%; --y: 39%; --delay: 155ms; --travel: 72cqw; --drop: -4cqw; }
+.cover__gust .petal:nth-child(3) { --x: 13%; --y: 22%; --delay: 220ms; --travel: 79cqw; --drop: 11cqw; --petal-width: 1.4cqw; }
+.cover__gust .petal:nth-child(4) { --x: 3%; --y: 45%; --delay: 110ms; --travel: 87cqw; --drop: -12cqw; --time: 2.15s; }
+.cover__gust .petal:nth-child(5) { --x: 23%; --y: 32%; --delay: 305ms; --travel: 63cqw; --drop: 9cqw; --petal-width: 1.55cqw; }
+.cover__gust .petal:nth-child(6) { --x: 18%; --y: 25%; --delay: 400ms; --travel: 60cqw; --drop: 10cqw; --petal-width: 1.7cqw; }
+.cover__stamp { z-index: 4; inset: 4% auto auto 2.7%; width: 18%; height: 9%; border-radius: 5%; }
+.cover__stamp:focus-visible, .cover__windmill:focus-visible { background-color: #f9ebce30; }
+.cover__windmill { z-index: 4; inset: 40% auto auto 64%; width: 20%; height: 8%; border-radius: 50%; }
+.cover__postmark {
+  position: absolute;
+  left: 32%;
+  top: 4.35%;
+  z-index: 1;
+  width: 13%;
+  aspect-ratio: 1;
   display: flex;
-  align-items: baseline;
-  gap: 0.4em;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  color: #25342c;
-  text-shadow: 0 1px 0 rgba(251, 246, 236, 0.95);
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: .25em;
+  color: #803e3b;
+  border: 3px double #955753a8;
+  border-radius: 50%;
+  font: 2.7cqw/1 var(--serif);
+  opacity: .8;
+  transform: rotate(-15deg);
+  mix-blend-mode: multiply;
   pointer-events: none;
+  animation: imprint var(--stamp-duration) ease-out both;
 }
-.actor__tag i { font-size: 7px; font-size: 1.9cqw; font-style: normal; color: #59665a; }
-.actor__tag b { font-size: 10px; font-size: 2.5cqw; font-weight: 500; letter-spacing: 0.04em; }
-.actor__tag::after {
+.cover__postmark small { font: .76em/1 monospace; letter-spacing: .07em; }
+@keyframes daylight {
+  from { opacity: .3; transform: translate(-7%, -3%); }
+  to { opacity: .78; transform: translate(10%, 6%); }
+}
+@keyframes water-glint {
+  0%, 100% { opacity: 0; transform: translateX(-19%) scaleX(.68); }
+  45% { opacity: .72; }
+  74% { opacity: .4; transform: translateX(29%) scaleX(1.18); }
+}
+@keyframes petal-drift {
+  0%, 100% { opacity: 0; transform: translate(-3cqw, -4cqw) rotate(-32deg); }
+  20% { opacity: .85; }
+  53% { transform: translate(5cqw, 7cqw) rotate(32deg); }
+  79% { opacity: .63; }
+  98% { opacity: 0; transform: translate(13cqw, 21cqw) rotate(122deg); }
+}
+@keyframes wind-pass {
+  0%, 80% { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes petal-gust {
+  from { opacity: 0; transform: translateX(-3cqw) rotate(-65deg); }
+  18% { opacity: .94; }
+  46% { transform: translate(calc(var(--travel) * .46), calc(var(--drop) * .25 - 3cqw)) rotate(31deg); }
+  72% { opacity: .88; }
+  to { opacity: 0; transform: translate(var(--travel), var(--drop)) rotate(185deg); }
+}
+@keyframes imprint {
+  from { opacity: 0; transform: rotate(-17deg) scale(1.14); }
+  55% { opacity: .92; transform: rotate(-15deg) scale(.98); }
+  to { opacity: .8; transform: rotate(-15deg) scale(1); }
+}
+.cover__nearby {
   position: absolute;
-  left: 12%;
-  right: 12%;
-  bottom: -1px;
-  height: 1px;
-  background: #8b543e;
-  opacity: 0.55;
-  content: '';
-}
-
-.cover__heart {
-  position: absolute;
-  z-index: 3;
-  left: 41%;
-  top: 39.5%;
-  width: 12%;
-  height: 5.5%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.cover__heart:focus-visible { outline: 2px solid #773438; outline-offset: 2px; border-radius: 50%; }
-.cover__heart-mark { display: block; width: 100%; height: 100%; opacity: 0; transform-origin: 50% 50%; }
-
-/* 设计稿自带「婚礼见！」气泡；点狗时以脉冲高亮承载反馈，不叠第二个气泡 */
-.cover__dog-glow {
-  position: absolute;
-  z-index: 3;
-  left: 74%;
-  top: 50.2%;
-  width: 21%;
-  height: 6.2%;
-  border: 2px solid #773438;
-  border-radius: 14px;
-  pointer-events: none;
-  animation: dog-pulse 0.6s ease-in-out 2;
-}
-@keyframes dog-pulse {
-  0%, 100% { opacity: 0; transform: scale(0.94); }
-  40% { opacity: 0.85; transform: scale(1.06); }
-}
-
-.cover__enter {
-  position: absolute;
+  inset: 42% 1.5% 27%;
   z-index: 4;
-  left: 10.2%;
-  top: 86%;
-  width: 79.6%;
-  height: 7.6%;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+  pointer-events: none;
 }
-.cover__enter:focus-visible { outline: 2px solid #25342c; outline-offset: 3px; }
-.cover__enter:active { background: rgba(37, 52, 44, 0.08); }
-
-.cover__bubble {
-  position: absolute;
-  z-index: 6;
-  max-width: 56%;
-  padding: 7px 11px;
-  border: 1px solid #d9ccbb;
-  border-radius: 12px;
-  background: #fbf6ec;
-  box-shadow: 0 4px 14px rgba(37, 52, 44, 0.16);
-  color: #25342c;
-  font-size: 13px;
-  font-size: 3.4cqw;
-  line-height: 1.4;
-  white-space: nowrap;
+.cover__nearby .petal {
+  --petal-width: 2.15cqw;
+  opacity: 0;
+  animation: near-petal var(--time) ease-in-out var(--delay) infinite;
 }
-.cover__bubble::after {
-  position: absolute;
-  bottom: -5px;
-  left: 22px;
-  width: 8px;
-  height: 8px;
-  border-right: 1px solid #d9ccbb;
-  border-bottom: 1px solid #d9ccbb;
-  background: #fbf6ec;
+.cover__nearby .petal:first-child {
+  --x: 7%;
+  --y: 25%;
+  --travel: 9cqw;
+  --time: 12.8s;
+  --delay: -3.1s;
+  background: linear-gradient(150deg, #e8be9c, #c47c68 61%, #a85a4d);
+}
+.cover__nearby .petal:last-child { --x: 88%; --y: 46%; --travel: -6cqw; --time: 15.5s; --delay: -7.2s; }
+.cover__heart { z-index: 4; left: 42.8%; top: 42.8%; width: 12%; height: 6%; border-radius: 50%; }
+.cover__heart::after {
   content: '';
+  position: absolute;
+  inset: 13% 9%;
+  background: radial-gradient(ellipse, #e1a08466, #e7ac8536 36%, transparent 71%);
+  animation: heart-breath 6.4s ease-in-out -1.15s infinite;
+  pointer-events: none;
+}
+.cover__heart[aria-disabled="true"]::after { opacity: 0; animation: none; }
+.cover__enter {
+  z-index: 4;
+  left: 5.7%;
+  top: 86%;
+  width: 88.6%;
+  height: 8.15%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .62em;
+  overflow: hidden;
+  border-radius: 999px;
+  color: #fff0d0;
+  box-shadow: inset 0 0 0 1px #dcb57f85;
+  font: 700 7.2cqw/1 var(--serif);
+  letter-spacing: .1em;
+}
+.cover__enter::before {
+  content: '';
+  order: 1;
+  width: .39em;
+  aspect-ratio: 1;
+  border-top: .09em solid currentColor;
+  border-right: .09em solid currentColor;
   transform: rotate(45deg);
 }
-.cover__bubble--groom { left: 18%; top: 36.5%; }
-.cover__bubble--bride { right: 5%; top: 35.5%; }
-.cover__bubble--cat { left: 2%; top: 49%; }
-.cover__bubble--heart { left: 30%; top: 32%; }
-
-.bubble-enter-active { transition: opacity 0.22s ease, transform 0.22s ease; }
-.bubble-leave-active { transition: opacity 0.2s ease; }
-.bubble-enter-from { opacity: 0; transform: translateY(6px) scale(0.94); }
-.bubble-leave-to { opacity: 0; }
-
+.cover__enter:active { background: #25342c20; }
+.cover__enter::after {
+  content: '';
+  position: absolute;
+  inset: 1px auto 1px -27%;
+  width: 27%;
+  background: linear-gradient(110deg, transparent 11%, #f7dba735 52%, transparent 89%);
+  animation: button-light 11.5s ease-in-out 1.1s infinite;
+  pointer-events: none;
+}
+@keyframes near-petal {
+  0%, 100% { opacity: 0; transform: translate(0, -5cqw) rotate(-50deg) rotateY(20deg); }
+  13% { opacity: .76; }
+  32% { transform: translate(calc(var(--travel) * .61), 7cqw) rotate(16deg) rotateY(52deg); }
+  57% { transform: translate(calc(var(--travel) * .37), 19cqw) rotate(73deg) rotateY(-32deg); }
+  69% { opacity: .65; }
+  91%, 99% { opacity: 0; transform: translate(var(--travel), 33cqw) rotate(140deg) rotateY(37deg); }
+}
+@keyframes heart-breath {
+  0%, 61%, 100% { opacity: 0; transform: scale(.75); }
+  28% { opacity: .66; transform: scale(1.08); }
+}
+@keyframes button-light {
+  0%, 67% { opacity: 0; transform: translateX(0); }
+  77% { opacity: .9; }
+  96%, 100% { opacity: 0; transform: translateX(480%); }
+}
+.cover__hint {
+  position: absolute;
+  z-index: 4;
+  inset: 78.85% 6% 14.7%;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 3%;
+  background: radial-gradient(ellipse at center, #f7f1e7 58%, #f7f1e7e8 73%, #f7f1e700 100%);
+  text-align: center;
+  line-height: 1.35;
+  font-size: 3.4cqw;
+  color: #59665a;
+}
 @media (prefers-reduced-motion: reduce) {
-  .cover, .cover__canvas { transition: none; }
-  .cover__dog-glow { animation-duration: 0.01ms; }
+  .cover__light, .cover__water, .cover__drift, .cover__gust, .cover__nearby,
+  .cover__heart::after, .cover__enter::after { display: none; }
+  .cover__cloud, .cover__rotor, .cover__postmark, .actor__tag { animation: none; }
+  .actor.is-turning { --flip-duration: 1ms; --flip-delay: 0ms; }
 }
 </style>
