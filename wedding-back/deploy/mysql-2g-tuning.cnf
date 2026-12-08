@@ -1,0 +1,18 @@
+# 2C2G 小机器的 MySQL 8 调优建议
+# 复制到 /etc/mysql/mysql.conf.d/zz-wedding-tuning.cnf，然后 sudo systemctl restart mysql
+# 修改前先备份：sudo cp /etc/mysql/mysql.conf.d/mysqld.cnf /root/mysqld.cnf.bak
+
+[mysqld]
+# 缓冲池是最大头：2G 内存给 256M，剩下留给 JVM 与系统
+innodb_buffer_pool_size = 256M
+innodb_log_buffer_size = 16M
+# 连接数不需要很多：应用连接池只开 5~8 个
+max_connections = 60
+table_open_cache = 400
+tmp_table_size = 32M
+max_heap_table_size = 32M
+sort_buffer_size = 1M
+join_buffer_size = 1M
+
+# performance_schema 在 2G 机器上占用可观内存，无监控需求可关闭
+performance_schema = OFF

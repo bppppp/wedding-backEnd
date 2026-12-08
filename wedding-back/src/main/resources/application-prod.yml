@@ -1,0 +1,26 @@
+# 服务器运行环境（systemd 通过 EnvironmentFile 注入 .env，再以 --spring.profiles.active=prod 启动）
+server:
+  # 只监听本机，对外由 nginx 反向代理；需要临时直连时在 .env 里设 SERVER_ADDRESS=0.0.0.0
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:8}
+      minimum-idle: 2
+
+logging:
+  file:
+    name: ${LOG_PATH:/var/log/wedding-back}/wedding-back.log
+  logback:
+    rollingpolicy:
+      max-file-size: 50MB
+      max-history: 14
+      total-size-cap: 1GB
+  level:
+    root: INFO
+
+management:
+  endpoint:
+    health:
+      show-details: never

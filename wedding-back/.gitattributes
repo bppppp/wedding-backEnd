@@ -1,0 +1,10 @@
+# 统一换行符：仓库内一律 LF，避免脚本上传到 Linux 后出现 $'\r' 错误
+* text=auto eol=lf
+
+# Windows 脚本保持 CRLF，方便用记事本/ISE 打开
+*.ps1 text eol=crlf
+
+# 二进制文件不做转换
+*.jar binary
+*.png binary
+*.jpg binary
