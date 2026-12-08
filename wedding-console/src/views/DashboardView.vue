@@ -4,11 +4,13 @@ import { useRouter } from 'vue-router'
 import { CircleCheck, Grid, Plus, User, UserFilled } from '@element-plus/icons-vue'
 import { dashboardApi } from '@/api/dashboard'
 import { useAuthStore } from '@/stores/auth'
+import { useIsMobile } from '@/composables/useMediaQuery'
 import type { DashboardSummary, DomainView } from '@/types'
 import { coupleName, formatDate, formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const loading = ref(false)
 const summary = ref<DashboardSummary | null>(null)
@@ -150,8 +152,39 @@ function enterDomain(domain: DomainView) {
           </el-button>
         </header>
         <div v-loading="loading" class="panel__body">
+          <div v-if="isMobile">
+            <div v-if="summary?.recentDomains?.length" class="mobile-list">
+              <article
+                v-for="row in summary.recentDomains"
+                :key="row.id"
+                class="mobile-card mobile-card--clickable"
+                @click="enterDomain(row)"
+              >
+                <div class="mobile-card__head">
+                  <div>
+                    <p class="mobile-card__title">{{ row.name }}</p>
+                    <p class="mobile-card__sub mono">{{ row.domainKey }}</p>
+                  </div>
+                  <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'warning'" size="small">
+                    {{ row.status === 'ACTIVE' ? '正常' : '停用' }}
+                  </el-tag>
+                </div>
+                <div class="mobile-card__rows">
+                  <div class="mobile-card__row">
+                    <label>新人</label>
+                    <span>{{ coupleName(row) }}</span>
+                  </div>
+                  <div class="mobile-card__row">
+                    <label>婚期</label>
+                    <span>{{ formatDate(row.weddingDate) }}</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+            <div v-else-if="!loading" class="mobile-empty">还没有组会</div>
+          </div>
           <el-table
-            v-if="summary?.recentDomains?.length"
+            v-else-if="summary?.recentDomains?.length"
             :data="summary.recentDomains"
             class="recent-table"
             @row-click="enterDomain"
@@ -484,19 +517,23 @@ function enterDomain(domain: DomainView) {
   margin-top: 18px;
 }
 
-@media (max-width: 1180px) {
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 900px) {
+  .hero {
+    padding: 30px 24px;
   }
 
-  .grid {
-    grid-template-columns: 1fr;
+  .hero h2 {
+    font-size: 25px;
   }
 }
 
 @media (max-width: 720px) {
   .hero {
-    padding: 28px 24px;
+    padding: 24px 18px;
+  }
+
+  .hero h2 {
+    font-size: 22px;
   }
 
   .hero__seal {
@@ -504,11 +541,55 @@ function enterDomain(domain: DomainView) {
   }
 
   .stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stat {
+    padding: 16px;
+    gap: 8px;
+  }
+
+  .stat__value {
+    font-size: 26px;
   }
 
   .stat--wide {
     grid-column: span 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero__actions {
+    flex-wrap: wrap;
+  }
+
+  .hero__actions :deep(.el-button) {
+    flex: 1;
+    margin-left: 0;
+  }
+
+  .grid .panel__head {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .grid .panel__head .el-button {
+    flex: none;
+  }
+
+  .current__rows {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -423,4 +423,18 @@ async function submit() {
     padding: 32px 20px;
   }
 }
+
+@media (max-width: 480px) {
+  .login__form {
+    padding: 24px 16px;
+  }
+
+  .form-card {
+    padding: 30px 22px 24px;
+  }
+
+  .form-card h2 {
+    font-size: 22px;
+  }
+}
 </style>

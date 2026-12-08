@@ -136,6 +136,33 @@ function onCommand(id: number) {
   font-size: 11px;
   color: var(--muted);
 }
+
+@media (max-width: 900px) {
+  .domain-trigger {
+    min-width: 0;
+    max-width: 160px;
+    padding: 6px 8px;
+    gap: 7px;
+  }
+
+  .domain-trigger__label {
+    display: none;
+  }
+
+  .domain-trigger__name {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .domain-trigger {
+    max-width: 132px;
+  }
+
+  .domain-trigger__icon {
+    display: none;
+  }
+}
 </style>
 
 <style>

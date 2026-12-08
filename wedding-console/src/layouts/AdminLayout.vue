@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -13,11 +13,14 @@ import {
   UserFilled
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import DomainSwitcher from '@/components/DomainSwitcher.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const isDrawer = useMediaQuery('(max-width: 1080px)')
+const mobileOpen = ref(false)
 
 /**
  * 菜单由「当前所在域」决定：
@@ -48,6 +51,28 @@ const initials = computed(() => (auth.displayName || 'W').slice(0, 1).toUpperCas
 function isActive(path: string) {
   return route.path === path || (path !== '/dashboard' && route.path.startsWith(`${path}/`))
 }
+
+// 移动端：切页后收起抽屉，打开时锁定页面滚动
+watch(
+  () => route.path,
+  () => {
+    mobileOpen.value = false
+  }
+)
+
+watch(mobileOpen, (open) => {
+  document.body.style.overflow = open ? 'hidden' : ''
+})
+
+watch(isDrawer, (drawer) => {
+  if (!drawer) {
+    mobileOpen.value = false
+  }
+})
+
+onBeforeUnmount(() => {
+  document.body.style.overflow = ''
+})
 
 // 域切换后，若当前页面在新域下不可见，则回到概览
 watch(
@@ -86,13 +111,17 @@ async function handleCommand(command: string) {
 
 <template>
   <div class="admin-shell">
-    <aside class="sidebar">
+    <div v-if="mobileOpen" class="sidebar-mask" @click="mobileOpen = false"></div>
+    <aside class="sidebar" :class="{ open: mobileOpen }">
       <div class="brand">
         <div class="brand-mark">W</div>
         <div class="brand-text">
           <strong>Wedding</strong>
           <span>Console</span>
         </div>
+        <button class="drawer-close" type="button" aria-label="关闭菜单" @click="mobileOpen = false">
+          &times;
+        </button>
       </div>
 
       <nav class="nav">
@@ -102,6 +131,7 @@ async function handleCommand(command: string) {
           :to="item.path"
           class="nav-item"
           :class="{ active: isActive(item.path) }"
+          :title="item.title"
         >
           <el-icon><component :is="item.icon" /></el-icon>
           <span>{{ item.title }}</span>
@@ -119,6 +149,11 @@ async function handleCommand(command: string) {
     <div class="main">
       <header class="topbar">
         <div class="topbar-left">
+          <button class="menu-toggle" type="button" aria-label="打开菜单" @click="mobileOpen = true">
+            <span />
+            <span />
+            <span />
+          </button>
           <span class="crumb">Wedding Console</span>
           <el-icon class="crumb-sep"><ArrowRight /></el-icon>
           <span class="crumb-current">{{ pageTitle }}</span>
@@ -396,39 +431,52 @@ async function handleCommand(command: string) {
   color: var(--muted);
 }
 
-.content {
-  padding: 28px 32px 48px;
+.sidebar-mask {
+  display: none;
 }
 
-@media (max-width: 1080px) {
-  .sidebar {
-    flex-basis: 76px;
-    width: 76px;
-  }
+.menu-toggle {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
 
-  .brand {
-    justify-content: center;
-    padding: 26px 0 22px;
-  }
+.drawer-close {
+  display: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin-left: auto;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
 
-  .brand-text,
-  .nav-item span,
-  .role-card {
-    display: none;
-  }
+.drawer-close:hover {
+  color: var(--ink);
+}
 
-  .nav-item {
-    justify-content: center;
-    padding: 12px 0;
-  }
+.menu-toggle span {
+  display: block;
+  width: 16px;
+  height: 1px;
+  background: var(--ink);
+}
 
-  .sidebar-foot {
-    display: none;
-  }
-
-  .content {
-    padding: 20px;
-  }
+.content {
+  padding: 28px 32px 48px;
 }
 
 @media (max-width: 720px) {
@@ -440,6 +488,115 @@ async function handleCommand(command: string) {
 
   .user-meta {
     display: none;
+  }
+}
+
+/* <= 1080px：抽屉式侧边栏 + 全宽内容 */
+@media (max-width: 1080px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    flex: 0 0 268px;
+    width: 268px;
+    height: 100vh;
+    border-right: 1px solid var(--line);
+    box-shadow: 24px 0 60px -40px rgba(43, 41, 36, 0.55);
+    transform: translateX(-100%);
+    transition: transform 0.24s ease;
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: block;
+    background: rgba(43, 41, 36, 0.42);
+    backdrop-filter: blur(2px);
+  }
+
+  .menu-toggle {
+    display: flex;
+  }
+
+  .drawer-close {
+    display: grid;
+    place-items: center;
+  }
+
+  .brand {
+    justify-content: flex-start;
+    padding: 26px 22px 20px;
+    margin: 0;
+  }
+
+  .brand-text {
+    display: flex;
+  }
+
+  .nav {
+    padding: 16px 14px;
+  }
+
+  .nav-item {
+    justify-content: flex-start;
+    padding: 11px 12px;
+  }
+
+  .nav-item span {
+    display: inline;
+  }
+
+  .sidebar-foot {
+    display: block;
+  }
+
+  .role-card {
+    display: flex;
+  }
+
+  .topbar {
+    height: 60px;
+    padding: 0 14px;
+    flex-wrap: nowrap;
+  }
+
+  .topbar-left {
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .topbar-right {
+    gap: 10px;
+  }
+
+  .crumb,
+  .crumb-sep {
+    display: none;
+  }
+
+  .crumb-current {
+    overflow: hidden;
+    font-size: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .user-meta {
+    display: none;
+  }
+
+  .divider {
+    display: none;
+  }
+
+  .content {
+    padding: 16px 14px 36px;
   }
 }
 </style>

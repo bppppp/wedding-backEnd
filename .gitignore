@@ -1,0 +1,56 @@
+# ===== 依赖与构建产物（不上传，可重新生成）=====
+node_modules/
+target/
+dist/
+dist-ssr/
+build/
+out/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# ===== 环境变量与本地配置（含密码，禁止上传）=====
+.env
+.env.local
+.env.*.local
+*.local
+!.env.example
+
+# ===== 日志 =====
+*.log
+*.log.gz
+logs/
+
+# ===== IDE / 编辑器 =====
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.settings/
+.classpath
+.project
+
+# ===== 测试 / 临时文件 =====
+coverage/
+playwright-report/
+test-results/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+.vite/
+.verify/
+.shots/
+.mobile/
+
+# ===== 系统文件 =====
+.DS_Store
+Thumbs.db
+
+# ===== DSH 沙箱权限修复记录 =====
+.dsh-acl-recovery/
+
+# ===== 设计/生成临时目录（禁止上传）=====
+.tmp-img/
+.workbuddy/
+*.tmp.webp

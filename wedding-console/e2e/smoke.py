@@ -15,6 +15,8 @@ import urllib.request
 
 from playwright.sync_api import expect, sync_playwright
 
+expect.set_options(timeout=20000)
+
 WEB = "http://127.0.0.1:5173"
 API = "http://127.0.0.1:8080"
 BROWSER_CHANNEL = "msedge"

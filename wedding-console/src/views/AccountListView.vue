@@ -11,6 +11,7 @@ import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { accountApi } from '@/api/account'
 import { domainApi } from '@/api/domain'
 import { useAuthStore } from '@/stores/auth'
+import { useIsMobile } from '@/composables/useMediaQuery'
 import type {
   AccountStatus,
   AccountView,
@@ -20,6 +21,7 @@ import type {
 import { formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
+const isMobile = useIsMobile()
 
 const loading = ref(false)
 const rows = ref<AccountView[]>([])
@@ -352,7 +354,81 @@ function domainNames(row: AccountView) {
       </div>
 
       <div class="panel__body table-body">
-        <el-table v-loading="loading" :data="rows" row-key="id">
+        <div v-if="isMobile" v-loading="loading" class="mobile-list">
+          <article v-for="row in rows" :key="row.id" class="mobile-card">
+            <div class="mobile-card__head">
+              <div>
+                <p class="mobile-card__title">{{ row.username }}</p>
+                <p class="mobile-card__sub">{{ row.displayName || '未设置显示名称' }}</p>
+              </div>
+              <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
+                {{ row.status === 'ACTIVE' ? '正常' : '停用' }}
+              </el-tag>
+            </div>
+            <div class="mobile-card__tags">
+              <el-tag
+                :type="row.role === 'LANDLORD' ? 'warning' : 'primary'"
+                size="small"
+                effect="plain"
+              >
+                {{ row.role === 'LANDLORD' ? '房东 · 超级账号' : '租户 · 新人' }}
+              </el-tag>
+              <el-tag v-if="row.id === auth.account?.id" size="small" type="info" effect="plain">
+                当前登录
+              </el-tag>
+              <el-tag v-if="row.role === 'LANDLORD'" type="info" size="small">全部域</el-tag>
+              <template v-else-if="row.domainIds.length">
+                <el-tag v-for="id in row.domainIds.slice(0, 2)" :key="id" size="small" effect="plain">
+                  {{ domainMap.get(id)?.name ?? `#${id}` }}
+                </el-tag>
+                <el-tag v-if="row.domainIds.length > 2" size="small" type="info">
+                  +{{ row.domainIds.length - 2 }}
+                </el-tag>
+              </template>
+              <el-tag v-else type="info" size="small" effect="plain">未授权</el-tag>
+            </div>
+            <div class="mobile-card__rows">
+              <div class="mobile-card__row">
+                <label>最近登录</label>
+                <span>{{ formatDateTime(row.lastLoginAt) }}</span>
+              </div>
+              <div class="mobile-card__row">
+                <label>有效域</label>
+                <span>
+                  {{
+                    row.role === 'LANDLORD'
+                      ? '全部域'
+                      : row.domainIds.length
+                        ? `已授权 ${row.domainIds.length} 个域`
+                        : '未授权'
+                  }}
+                </span>
+              </div>
+            </div>
+            <div class="mobile-card__actions">
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="primary" @click="openPassword(row)">改密</el-button>
+              <el-button
+                link
+                :type="row.status === 'ACTIVE' ? 'warning' : 'success'"
+                :disabled="row.id === auth.account?.id"
+                @click="toggleStatus(row)"
+              >
+                {{ row.status === 'ACTIVE' ? '停用' : '启用' }}
+              </el-button>
+              <el-button
+                link
+                type="danger"
+                :disabled="row.id === auth.account?.id"
+                @click="removeAccount(row)"
+              >
+                删除
+              </el-button>
+            </div>
+          </article>
+          <div v-if="!rows.length" class="mobile-empty">没有符合条件的账号</div>
+        </div>
+        <el-table v-else v-loading="loading" :data="rows" row-key="id">
           <el-table-column label="账号" min-width="190">
             <template #default="{ row }">
               <div class="account-cell">
@@ -594,5 +670,32 @@ function domainNames(row: AccountView) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .filters {
+    padding: 14px 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filters__search,
+  .filters__select {
+    width: 100%;
+  }
+
+  .filters .el-button {
+    width: 100%;
+    margin-left: 0 !important;
+  }
+
+  .filters .muted {
+    text-align: center;
+  }
 }
 </style>

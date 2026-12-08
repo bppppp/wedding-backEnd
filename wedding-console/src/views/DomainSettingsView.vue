@@ -480,4 +480,15 @@ function enterDomain(id: number) {
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 640px) {
+  .form-actions {
+    flex-direction: column;
+  }
+
+  .form-actions .el-button {
+    width: 100%;
+    margin-left: 0;
+  }
+}
 </style>

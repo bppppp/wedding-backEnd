@@ -107,13 +107,33 @@ npm run dev
 
 ![线上域管理](docs/screenshots/10-production-domains.png)
 
+### 移动端
+
+宽度小于 1080px 时，侧边栏收成抽屉：顶栏出现汉堡按钮，点开是完整菜单（品牌、导航、当前角色），点遮罩或右上角 × 收起；内容区占满屏幕。
+
+| 手机概览 | 侧边抽屉 |
+| --- | --- |
+| ![手机概览](docs/screenshots/14-mobile-dashboard.png) | ![侧边抽屉](docs/screenshots/16-mobile-drawer.png) |
+
+列表在 1280px 以下从表格切换为卡片，手机上是单列，平板/小笔记本上自动排成 2–3 列：
+
+![手机域管理](docs/screenshots/15-mobile-domains.png)
+
+断点：
+
+- `<= 1280px`：域管理 / 账号管理 / 宾客名单 / 概览最近组会 → 卡片列表
+- `<= 1080px`：侧边栏变抽屉 + 顶栏紧凑 + 内容全宽
+- `<= 900px`：面板/弹窗内边距收紧，弹窗宽度 92%
+- `<= 640px`：页头按钮通栏、筛选条件单列、统计卡两列、表单单列
+
 ## 五、目录结构
 
 ```
 src/
 ├── api/            # axios 封装：http.ts 负责 token / X-Domain-Id / 统一错误
 ├── components/     # DomainSwitcher 右上角域切换
-├── layouts/        # AdminLayout 侧边栏 + 顶栏
+├── composables/    # useMediaQuery：移动端表格→卡片切换
+├── layouts/        # AdminLayout 侧边栏 + 顶栏（移动端抽屉）
 ├── router/         # 路由与登录、房东权限守卫
 ├── stores/         # Pinia：登录态、当前域、可访问域
 ├── styles/         # 全局主题（鼠尾草绿 + 象牙白 + 哑光金，Quiet Luxury）

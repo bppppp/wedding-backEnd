@@ -10,11 +10,13 @@ import {
 import { Plus, Search, UserFilled } from '@element-plus/icons-vue'
 import { guestApi } from '@/api/guest'
 import { useAuthStore } from '@/stores/auth'
+import { useIsMobile } from '@/composables/useMediaQuery'
 import type { GuestView } from '@/types'
 import { formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const loading = ref(false)
 const guests = ref<GuestView[]>([])
@@ -201,7 +203,41 @@ async function removeGuest(row: GuestView) {
           />
         </header>
         <div class="panel__body">
-          <el-table v-loading="loading" :data="filtered" row-key="id">
+          <div v-if="isMobile" v-loading="loading" class="mobile-list">
+            <article v-for="row in filtered" :key="row.id" class="mobile-card">
+              <div class="mobile-card__head">
+                <div class="guest-name">
+                  <el-icon class="guest-name__icon"><UserFilled /></el-icon>
+                  <p class="mobile-card__title">{{ row.name }}</p>
+                </div>
+                <el-tag v-if="readOnly" size="small" type="info">只读</el-tag>
+              </div>
+              <div class="mobile-card__rows">
+                <div class="mobile-card__row">
+                  <label>手机号</label>
+                  <span>{{ row.phone || '—' }}</span>
+                </div>
+                <div class="mobile-card__row">
+                  <label>加入时间</label>
+                  <span>{{ formatDateTime(row.createdAt) }}</span>
+                </div>
+                <div class="mobile-card__row mobile-card__row--wide">
+                  <label>备注</label>
+                  <span>{{ row.remark || '—' }}</span>
+                </div>
+              </div>
+              <div class="mobile-card__actions">
+                <el-button link type="primary" :disabled="readOnly" @click="openEdit(row)">
+                  编辑
+                </el-button>
+                <el-button link type="danger" :disabled="readOnly" @click="removeGuest(row)">
+                  移除
+                </el-button>
+              </div>
+            </article>
+            <div v-if="!filtered.length" class="mobile-empty">名单还是空的</div>
+          </div>
+          <el-table v-else v-loading="loading" :data="filtered" row-key="id">
             <el-table-column label="姓名" min-width="180">
               <template #default="{ row }">
                 <div class="guest-name">

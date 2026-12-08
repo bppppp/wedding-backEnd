@@ -11,11 +11,13 @@ import {
 import { Plus, Search } from '@element-plus/icons-vue'
 import { domainApi } from '@/api/domain'
 import { useAuthStore } from '@/stores/auth'
+import { useIsMobile } from '@/composables/useMediaQuery'
 import type { DomainCreatePayload, DomainStatus, DomainView } from '@/types'
 import { coupleName, formatDate } from '@/utils/format'
 
 const auth = useAuthStore()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const loading = ref(false)
 const domains = ref<DomainView[]>([])
@@ -286,7 +288,44 @@ function enterDomain(row: DomainView) {
         />
       </header>
       <div class="panel__body">
-        <el-table v-loading="loading" :data="filteredDomains" row-key="id">
+        <div v-if="isMobile" v-loading="loading" class="mobile-list">
+          <article v-for="row in filteredDomains" :key="row.id" class="mobile-card">
+            <div class="mobile-card__head">
+              <div>
+                <p class="mobile-card__title">{{ row.name }}</p>
+                <p class="mobile-card__sub mono">{{ row.domainKey }}</p>
+              </div>
+              <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'warning'" size="small">
+                {{ row.status === 'ACTIVE' ? '正常' : '停用' }}
+              </el-tag>
+            </div>
+            <div class="mobile-card__rows">
+              <div class="mobile-card__row">
+                <label>新人</label>
+                <span>{{ coupleName(row) }}</span>
+              </div>
+              <div class="mobile-card__row">
+                <label>婚期</label>
+                <span>{{ formatDate(row.weddingDate) }}</span>
+              </div>
+              <div class="mobile-card__row">
+                <label>场地</label>
+                <span>{{ row.venue || '待定' }}</span>
+              </div>
+              <div class="mobile-card__row">
+                <label>可访问账号</label>
+                <span>{{ row.accountCount }}</span>
+              </div>
+            </div>
+            <div class="mobile-card__actions">
+              <el-button link type="primary" @click="enterDomain(row)">配置</el-button>
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="removeDomain(row)">删除</el-button>
+            </div>
+          </article>
+          <div v-if="!filteredDomains.length" class="mobile-empty">还没有组会</div>
+        </div>
+        <el-table v-else v-loading="loading" :data="filteredDomains" row-key="id">
           <el-table-column label="组会 / 域" min-width="200">
             <template #default="{ row }">
               <div class="cell-main">{{ row.name }}</div>
