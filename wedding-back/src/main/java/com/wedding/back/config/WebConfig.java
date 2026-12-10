@@ -22,7 +22,8 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/api/**")
-                .excludePathPatterns("/api/ping", "/api/auth/login");
+                .excludePathPatterns("/api/ping", "/api/auth/login",
+                        "/api/public/invitations/{domainKey}", "/api/public/invitations/{domainKey}/images/{imageId}");
     }
 
     @Override

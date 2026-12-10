@@ -30,6 +30,10 @@ npm run dev                  # http://127.0.0.1:5173
 
 前端开发服务器把 `/api` 代理到 `127.0.0.1:8080`。
 
+宾客请柬位于 `wedding`。本地在该目录运行 `npm run dev -- --port 5190`，再从管理端「请柬配置」打开当前域的宾客链接。链接中的 `?domain=域标识` 决定读取哪份请柬配置。
+
+部署时在管理端构建环境中设置 `VITE_INVITATION_URL` 为宾客站正式地址，并在宾客站同源转发 `/api/public/invitations/` 到后端。独立站点也可用 `VITE_INVITATION_DOMAIN` 配置默认域。
+
 ## 部署
 
 服务器上用 nginx 统一提供前端静态站与 `/api` 反向代理，Spring Boot 只监听 `127.0.0.1:8080`。

@@ -1,24 +1,53 @@
 <script setup lang="ts">
 import { onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { wedding } from '@/invitation'
+import { adjacentChapter, entries, imageUrl, isDomainInvitation, sectionImage, sectionText, weddingDetails } from '@/invitation'
 
 const router = useRouter()
 const base = import.meta.env.BASE_URL
-const cast = {
+const stockCast = {
   cat: { role: '猫猫', name: 'COCO', lines: ['喵，你也和我击个掌吧。', '这颗小爱心留给你。'] },
   groom: { role: '新郎', name: '姜健', lines: ['这份请柬，亲手递给你。', '戒指准备好了，婚礼见。'] },
   bride: { role: '新娘', name: '易静', lines: ['你好呀，见到你真好！', '捧花准备好了，婚礼那天见。'] },
   dog: { role: '狗狗', name: 'JOJO', lines: ['汪！你的信送到了。', '来击个掌，婚礼见！'] },
 } as const
 
-type Actor = keyof typeof cast
-const actors = Object.keys(cast) as Actor[]
+interface Actor {
+  id: string
+  role: string
+  name: string
+  plate: string
+  portraits: { image: string; line?: string }[]
+}
+
+const wedding = weddingDetails()
+const custom = isDomainInvitation()
+const background = sectionImage('cover', 'background')
+const stamp = sectionImage('cover', 'stamp')
+const actors: Actor[] = custom ? entries('characters').map(({ id, fields, poses }) => ({
+  id,
+  role: fields.role?.trim() || '',
+  name: fields.name?.trim() || '',
+  plate: imageUrl(fields.nameplate),
+  portraits: (poses ?? [
+    { image: fields.frontImage, line: fields.frontLine },
+    { image: fields.flipImage, line: fields.flipLine },
+  ]).filter(pose => pose.image).map(pose => ({ image: imageUrl(pose.image), line: pose.line })),
+})).filter(actor => actor.portraits.length) : Object.entries(stockCast).map(([id, actor]) => ({
+  id, role: actor.role, name: actor.name, plate: `${base}cover/nameplates/${id}.webp`,
+  portraits: actor.lines.map((line, index) => ({ image: `${base}cover/cast/${id}-${index + 1}.webp`, line })),
+}))
+const couple = ['新郎', '新娘'].map((role, index) => actors.find(actor => actor.role === role)
+  ?? actors.find(actor => actor.name && actor.name === [wedding.groom, wedding.bride][index]))
+  .filter((actor): actor is Actor => Boolean(actor))
+const hasCouple = couple.length === 2 && couple[0] !== couple[1]
+const buttonText = sectionText('cover', 'button', '参加婚礼')
+const coverTitle = sectionText('cover', 'title', '我们结婚啦')
+const nextChapter = adjacentChapter('cover', 1)
 const stockLayers = 5
-const poseOptions = [1, 2] as const
-type Pose = (typeof poseOptions)[number]
-const portraits = poseOptions.map(pose => ({ key: pose, pose, reverse: false }))
-const hint = ref('点立绘打招呼，拨风车送阵风，或给请柬盖个邮戳。')
+const hint = ref(sectionText('cover', 'hint', background
+  ? (actors.length ? '点立绘打招呼，或给请柬盖个邮戳。' : '点邮戳签收这封请柬。')
+  : '点立绘打招呼，拨风车送阵风，或给请柬盖个邮戳。'))
 const stage = ref<HTMLElement>()
 const rotor = ref<HTMLImageElement>()
 const wind = ref<{ id: number; direction: number }>()
@@ -26,14 +55,14 @@ const stampCount = ref(0)
 const entering = ref(false)
 const stampDuration = 430
 let entryTimer: number | undefined
-const poses = ref<Record<Actor, Pose>>({ cat: 1, groom: 1, bride: 1, dog: 1 })
+const poses = reactive(new Map<string, number>())
 interface PaperTurn {
-  pose: Pose
+  pose: number
   partner: boolean
   announce?: () => void
 }
 
-const turns = reactive<Partial<Record<Actor, PaperTurn>>>({})
+const turns = reactive(new Map<string, PaperTurn>())
 let start: { touch: Touch; overStage: boolean } | undefined
 let interaction = 0
 
@@ -42,54 +71,64 @@ watch(wind, (gust) => {
   rotor.value?.getAnimations()[0]?.updatePlaybackRate(gust ? 2.35 : 1)
 })
 
-function picture(actor: Actor, pose: Pose) {
-  return `${base}cover/cast/${actor}-${pose}.webp`
+function position(actor: Actor) {
+  return poses.get(actor.id) ?? 0
 }
 
-function flip(actor: Actor | 'heart') {
-  const pair = actor === 'heart'
-  const members: Actor[] = pair ? ['groom', 'bride'] : [actor]
-  if (members.some(member => turns[member])) return
+function nextPose(actor: Actor) {
+  return (position(actor) + 1) % actor.portraits.length
+}
 
-  const showingSecondPose = pair
-    ? poses.value.groom === 2 && poses.value.bride === 2
-    : poses.value[actor] === 2
-  const next: Pose = showingSecondPose ? 1 : 2
+function flip(members: Actor[]) {
+  if (members.some(member => turns.has(member.id))) return
+
+  const actor = members[0]
+  const next = nextPose(actor)
+  const pair = members.length === 2
   const request = ++interaction
   const announce = () => {
     if (request !== interaction) return
+    const label = actor.name || actor.role
+    const line = actor.portraits[next].line?.trim()
     hint.value = pair
-      ? (next === 2 ? '戒指和捧花都准备好了，等你来见证。' : '这封请柬是给你的。婚礼见！')
-      : `${cast[actor].role} ${cast[actor].name} · ${cast[actor].lines[next - 1]}`
+      ? sectionText('cover', 'coupleLine', next === 1 ? '戒指和捧花都准备好了，等你来见证。' : '这封请柬是给你的。婚礼见！')
+      : [label, line || '婚礼见！'].filter(Boolean).join(' · ')
   }
 
+  const moving = members.filter(member => member.portraits.length > 1)
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const member of members) poses.value[member] = next
+    for (const member of moving) poses.set(member.id, nextPose(member))
     announce()
     return
   }
 
-  members.forEach((member, index) => {
-    turns[member] = {
-      pose: next,
+  if (!moving.length) announce()
+  moving.forEach((member, index) => {
+    turns.set(member.id, {
+      pose: nextPose(member),
       partner: index > 0,
       announce: index === 0 ? announce : undefined,
-    }
+    })
   })
 }
 
 function faces(actor: Actor) {
-  const turn = turns[actor]
-  return turn ? [...portraits, { key: 3, pose: turn.pose, reverse: true }] : portraits
+  const current = position(actor)
+  const next = nextPose(actor)
+  const faces = [{ key: `face-${current}`, image: actor.portraits[current].image, reverse: false }]
+  if (next !== current) {
+    faces.push({ key: `face-${next}`, image: actor.portraits[next].image, reverse: true })
+  }
+  return faces
 }
 
 function finishTurn(actor: Actor, event: AnimationEvent) {
-  const turn = turns[actor]
+  const turn = turns.get(actor.id)
   if (!turn || !event.animationName.startsWith('portrait-flip')) return
 
-  poses.value[actor] = turn.pose
+  poses.set(actor.id, turn.pose)
   turn.announce?.()
-  delete turns[actor]
+  turns.delete(actor.id)
 }
 
 function enter() {
@@ -97,17 +136,17 @@ function enter() {
   entering.value = true
 
   if (stampCount.value > 0) {
-    void router.push({ name: 'story' })
+    void router.push({ name: nextChapter })
     return
   }
 
   stampInvitation(true)
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    void router.push({ name: 'story' })
+    void router.push({ name: nextChapter })
     return
   }
 
-  entryTimer = window.setTimeout(() => void router.push({ name: 'story' }), stampDuration + 180)
+  entryTimer = window.setTimeout(() => void router.push({ name: nextChapter }), stampDuration + 180)
 }
 
 function stampInvitation(automatic = false) {
@@ -116,12 +155,12 @@ function stampInvitation(automatic = false) {
   stampCount.value++
   hint.value = automatic
     ? '盖好收信戳了，正在翻开请柬。'
-    : '盖好收信戳了。翻进去，看看这封信从哪儿寄来。'
+    : sectionText('cover', 'stampHint', '盖好收信戳了。翻进去，看看这封信从哪儿寄来。')
 }
 
 function sendWind(direction = 1) {
   interaction++
-  hint.value = '风来了。也可以横拂舞台，让花瓣往另一边飘。'
+  hint.value = sectionText('cover', 'windHint', '风来了。也可以横拂舞台，让花瓣往另一边飘。')
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     wind.value = { id: interaction, direction }
   }
@@ -157,25 +196,25 @@ onUnmounted(() => window.clearTimeout(entryTimer))
 </script>
 
 <template>
-  <main class="cover" aria-labelledby="cover-title"
+  <main class="cover" :class="{ 'cover--custom-bg': background, 'cover--custom-cast': custom }" aria-labelledby="cover-title"
     @touchstart.passive="beginSwipe"
     @touchend.passive="finishSwipe"
     @touchcancel.passive="start = undefined"
     @wheel.passive="$event.deltaY > 28 && enter()">
     <div class="cover__paper">
-      <img class="cover__bg" :src="base + 'cover/bg-clean.webp'" alt="" fetchpriority="high">
+      <img class="cover__bg" :src="background || base + 'cover/bg-clean.webp'" alt="" fetchpriority="high">
       <header class="cover__heading">
-        <time class="cover__date" :datetime="wedding.dateStamp.replaceAll('.', '-')">{{ wedding.dateStamp }}</time>
-        <h1 id="cover-title" class="cover__title">我们结婚啦</h1>
+        <time v-if="wedding.isoDate" class="cover__date" :datetime="wedding.isoDate">{{ wedding.dateStamp }}</time>
+        <h1 id="cover-title" class="cover__title" :class="{ 'cover__title--long': coverTitle.length > 6 }">{{ coverTitle }}</h1>
       </header>
       <div ref="stage" class="cover__scene" aria-hidden="true">
-        <img class="cover__cloud cover__cloud--low" :src="base + 'cover/cloud-low.webp'" alt="">
-        <img class="cover__cloud cover__cloud--high" :src="base + 'cover/cloud-high.webp'" alt="">
-        <span class="cover__mill">
+        <img v-if="!background" class="cover__cloud cover__cloud--low" :src="base + 'cover/cloud-low.webp'" alt="">
+        <img v-if="!background" class="cover__cloud cover__cloud--high" :src="base + 'cover/cloud-high.webp'" alt="">
+        <span v-if="!background" class="cover__mill">
           <img ref="rotor" class="cover__rotor" :src="base + 'cover/windmill-rotor.webp'" alt="">
         </span>
         <span class="cover__light"></span>
-        <span class="cover__water">
+        <span v-if="!background" class="cover__water">
           <i v-for="index in 3" :key="index"></i>
         </span>
         <span class="cover__drift">
@@ -186,45 +225,51 @@ onUnmounted(() => window.clearTimeout(entryTimer))
           <i v-for="index in 6" :key="index" class="petal"></i>
         </span>
       </div>
-      <button type="button" class="cover__stamp" aria-label="点邮票，盖收信戳" :aria-disabled="entering" @click="stampInvitation()"></button>
+      <button type="button" class="cover__stamp" aria-label="点邮票，盖收信戳" :aria-disabled="entering" @click="stampInvitation()">
+        <img v-if="stamp" :src="stamp" alt="">
+        <span v-else-if="background">盖个戳</span>
+      </button>
       <span v-if="stampCount" :key="stampCount" class="cover__postmark" :style="{ '--stamp-duration': stampDuration + 'ms' }">
-        <strong>已收信</strong><small>06 · 12</small>
+        <strong>{{ sectionText('cover', 'stampText', '已收信') }}</strong>
+        <small v-if="wedding.isoDate">{{ wedding.isoDate.slice(5).replace('-', ' · ') }}</small>
       </span>
-      <p class="cover__reply">婚礼见！</p>
-      <button type="button" class="cover__windmill" aria-label="点风车，送一阵风" @click="sendWind()"></button>
-      <button v-for="actor in actors" :key="actor" type="button" class="actor"
-        :class="{ 'is-turning': turns[actor], 'is-partner': turns[actor]?.partner }"
-        :data-actor="actor" :data-pose="poses[actor]" :aria-disabled="Boolean(turns[actor])"
-        :aria-label="cast[actor].role + ' ' + cast[actor].name + '，翻换动作'" @click="flip(actor)">
+      <p v-if="!background && !custom" class="cover__reply">婚礼见！</p>
+      <button v-if="!background" type="button" class="cover__windmill" aria-label="点风车，送一阵风" @click="sendWind()"></button>
+      <div v-if="actors.length" class="cover__cast" :style="{ '--cast-size': Math.min(4, actors.length) }">
+      <button v-for="actor in actors" :key="actor.id" type="button" class="actor"
+        :class="{ 'is-turning': turns.has(actor.id), 'is-partner': turns.get(actor.id)?.partner }"
+        :data-actor="actor.id" :data-pose="position(actor) + 1" :aria-disabled="turns.has(actor.id)"
+        :aria-label="(actor.name || actor.role || '角色') + (actor.portraits.length > 1 ? '，翻换动作' : '，打招呼')" @click="flip([actor])">
         <span class="actor__shadow" aria-hidden="true"></span>
         <span class="actor__leaf" aria-hidden="true" @animationend.self="finishTurn(actor, $event)">
-          <span v-for="face in faces(actor)" v-show="face.reverse || face.pose === poses[actor]" :key="face.key"
+          <span v-for="face in faces(actor)" v-show="!face.reverse || turns.has(actor.id)" :key="face.key"
             class="actor__face" :class="{ 'actor__reverse': face.reverse }"
-            :style="{ '--portrait': 'url(' + picture(actor, face.pose) + ')' }">
-            <template v-if="turns[actor] && (face.reverse || face.pose === poses[actor])">
+            :style="{ '--portrait': 'url(' + JSON.stringify(face.image) + ')' }">
+            <template v-if="turns.has(actor.id)">
               <span v-for="layer in stockLayers" :key="layer" class="actor__stock"
                 :style="{ '--stock-depth': -layer / stockLayers }"></span>
             </template>
             <span class="actor__print">
-              <img :src="picture(actor, face.pose)" alt="" draggable="false">
+              <img :src="face.image" alt="" draggable="false">
             </span>
           </span>
         </span>
-        <span class="actor__tag" aria-hidden="true">
-          <span class="actor__plate">
-            <img class="actor__plate-art" :src="base + 'cover/nameplates/' + actor + '.webp'" alt="" draggable="false">
-            <strong class="actor__name">{{ cast[actor].name }}</strong>
+        <span v-if="actor.name || actor.role" class="actor__tag" aria-hidden="true">
+          <span class="actor__plate" :class="{ 'actor__plate--plain': !actor.plate }">
+            <img v-if="actor.plate" class="actor__plate-art" :src="actor.plate" alt="" draggable="false">
+            <strong class="actor__name">{{ actor.name || actor.role }}</strong>
           </span>
         </span>
       </button>
+      </div>
       <span class="cover__nearby" aria-hidden="true">
         <i class="petal"></i><i class="petal"></i>
       </span>
-      <button type="button" class="cover__heart" aria-label="爱心，翻开新人的合拍立绘"
-        :aria-disabled="Boolean(turns.groom || turns.bride)" @click="flip('heart')"></button>
+      <button v-if="hasCouple" type="button" class="cover__heart" aria-label="爱心，翻开新人的合拍立绘"
+        :aria-disabled="couple.some(actor => turns.has(actor.id))" @click="flip(couple)">{{ custom ? '♡' : '' }}</button>
       <p class="cover__hint" role="status">{{ hint }}</p>
-      <button type="button" class="cover__enter" aria-label="参加婚礼，翻开我们的故事" :aria-disabled="entering" @click="enter">
-        参加婚礼
+      <button type="button" class="cover__enter" :aria-disabled="entering" @click="enter">
+        {{ buttonText }}
       </button>
     </div>
   </main>
@@ -244,7 +289,24 @@ onUnmounted(() => window.clearTimeout(entryTimer))
   container-type: inline-size;
   user-select: none;
 }
-.cover__bg { width: 100%; height: 100%; pointer-events: none; }
+.cover__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.cover__cast { display: contents; }
+.cover--custom-cast .cover__cast {
+  position: absolute; inset: 38% 3% 19%; z-index: 3;
+  display: flex; align-items: flex-end; justify-content: safe center; gap: 2%;
+  overflow-x: auto; padding-block: 0 10cqw; scrollbar-width: thin;
+}
+.cover--custom-cast .actor {
+  position: relative; flex: 0 0 min(38%, calc(96% / var(--cast-size))); height: 100%;
+}
+.cover--custom-cast .actor__print img { object-fit: contain; object-position: center bottom; }
+.cover--custom-cast .actor__stock, .cover--custom-cast .actor__print::after { mask-size: contain; mask-position: center bottom; }
+.cover--custom-cast .actor__tag { width: 100%; left: 0; top: 100%; }
+.cover--custom-cast .actor__name { white-space: normal; overflow-wrap: anywhere; font-size: clamp(11px, 4cqw, 18px); }
+.actor__plate--plain {
+  background: #f9efdf; border: 1px solid #bd9773; border-radius: 10px 10px 5px 5px;
+  box-shadow: inset 0 0 0 2px #f4e3ca, 0 1px 3px #4d3b373c; padding: 2px;
+}
 .cover__heading {
   position: absolute;
   inset: 0;
@@ -282,6 +344,7 @@ onUnmounted(() => window.clearTimeout(entryTimer))
   letter-spacing: .075em;
   text-indent: .075em;
 }
+.cover__title--long { font-size: clamp(18px, 8.6cqw, 39px); white-space: normal; text-align: center; }
 .cover__reply {
   inset: 50.35% 3.8% auto 73.65%;
   z-index: 1;
@@ -507,6 +570,8 @@ onUnmounted(() => window.clearTimeout(entryTimer))
 .cover__gust .petal:nth-child(5) { --x: 23%; --y: 32%; --delay: 305ms; --travel: 63cqw; --drop: 9cqw; --petal-width: 1.55cqw; }
 .cover__gust .petal:nth-child(6) { --x: 18%; --y: 25%; --delay: 400ms; --travel: 60cqw; --drop: 10cqw; --petal-width: 1.7cqw; }
 .cover__stamp { z-index: 4; inset: 4% auto auto 2.7%; width: 18%; height: 9%; border-radius: 5%; }
+.cover__stamp img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cover__stamp span { padding: .3em .5em; background: #f7eddc; color: #743732; border: 1px solid #ad8667; border-radius: 3px; }
 .cover__stamp:focus-visible, .cover__windmill:focus-visible { background-color: #f9ebce30; }
 .cover__windmill { z-index: 4; inset: 40% auto auto 64%; width: 20%; height: 8%; border-radius: 50%; }
 .cover__postmark {
@@ -586,6 +651,7 @@ onUnmounted(() => window.clearTimeout(entryTimer))
 }
 .cover__nearby .petal:last-child { --x: 88%; --y: 46%; --travel: -6cqw; --time: 15.5s; --delay: -7.2s; }
 .cover__heart { z-index: 4; left: 42.8%; top: 42.8%; width: 12%; height: 6%; border-radius: 50%; }
+.cover--custom-cast .cover__heart { top: 31%; color: #743732; font: 600 6cqw/1 var(--serif); }
 .cover__heart::after {
   content: '';
   position: absolute;
@@ -622,6 +688,7 @@ onUnmounted(() => window.clearTimeout(entryTimer))
   transform: rotate(45deg);
 }
 .cover__enter:active { background: #25342c20; }
+.cover--custom-bg .cover__enter { background: #33463d; }
 .cover__enter::after {
   content: '';
   position: absolute;

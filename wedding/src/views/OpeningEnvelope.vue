@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { art } from '@/invitation'
+import { art, sectionText, weddingDetails, type City } from '@/invitation'
 import InvitationPaper from './InvitationPaper.vue'
 
-const props = defineProps<{ opening: boolean; city: { image: string; name: string } }>()
+const props = defineProps<{ opening: boolean; city?: City }>()
 const emit = defineEmits<{ opened: [] }>()
 const envelope = art('foreground-envelope')
+const wedding = weddingDetails()
+const initials = [wedding.groom, wedding.bride].filter(Boolean).map(name => Array.from(name)[0]).join(' · ')
+const monogram = sectionText('letter', 'imprint', initials)
+const lining = sectionText('letter', 'liningColor').trim()
+const liningStyle = lining && CSS.supports('color', lining) ? {
+  '--lining-light': lining,
+  '--lining-shadow': `color-mix(in srgb, ${lining} 75%, #39463c)`,
+} : {}
 const stage = ref<HTMLElement>()
 const sheet = ref<HTMLElement>()
 const waxFragments = [
@@ -35,12 +43,18 @@ watch(() => props.opening, (opening) => {
 
 <template>
   <div ref="stage" class="opening-envelope" :class="{ 'is-unfolding': opening }" aria-hidden="true"
-    :style="{ '--envelope-print': 'url(' + envelope + ')' }" @animationend.self="emit('opened')">
+    :style="{ '--envelope-print': 'url(' + envelope + ')', ...liningStyle }" @animationend.self="emit('opened')">
     <div v-if="opening" class="opening-envelope__pieces">
-      <span class="opening-envelope__liner"></span>
+      <span class="opening-envelope__shell">
+        <span class="opening-envelope__liner"></span>
+      </span>
       <span class="opening-envelope__flap">
-        <span class="opening-envelope__flap-front"></span>
-        <span class="opening-envelope__flap-back"></span>
+        <span class="opening-envelope__flap-front">
+          <span class="opening-envelope__press">{{ monogram }}</span>
+        </span>
+        <span class="opening-envelope__flap-back">
+          <span class="opening-envelope__flap-liner"></span>
+        </span>
       </span>
       <span class="opening-envelope__pocket"></span>
       <div class="opening-envelope__paper-window">
@@ -52,6 +66,7 @@ watch(() => props.opening, (opening) => {
     <!-- Fade the repaired paper and its original print together so the seal cannot show through. -->
     <div class="opening-envelope__closed">
       <img :src="envelope" width="1080" height="645" alt="" draggable="false">
+      <span class="opening-envelope__press">{{ monogram }}</span>
       <span v-if="opening" class="opening-envelope__seal-bed"></span>
     </div>
     <span v-if="opening" class="opening-envelope__wax">
@@ -75,6 +90,11 @@ watch(() => props.opening, (opening) => {
   --sheet-scale: .58;
   --sheet-clear: calc(-10px - var(--sheet-height, 550px) * var(--sheet-scale));
   --fold: polygon(0 0, 100% 0, 97.5% 16%, 50% 73%, 2.5% 16%);
+  --cotton-grain: url('../assets/paper-grain.webp');
+  --lining-light: #dce3d3;
+  --lining-shadow: #a5b29f;
+  --lining-pattern: repeating-linear-gradient(48deg, #faf6e738 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(-48deg, #faf6e738 0 1px, transparent 1px 14px);
   display: block;
   position: relative;
   width: 100%;
@@ -89,47 +109,97 @@ watch(() => props.opening, (opening) => {
   width: 100%;
   height: 100%;
   z-index: 4;
-  filter: drop-shadow(0 13px 14px #200d0b75) drop-shadow(0 2px 2px #3b1b1866);
+  filter: drop-shadow(0 17px 20px #20170f66) drop-shadow(0 2px 2px #3b2b1d77);
 }
-.opening-envelope__closed img { width: 100%; height: 100%; }
+.opening-envelope__closed img {
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  box-shadow: inset 0 1px #fffbec, 0 1px #bfa48280;
+}
+.opening-envelope__press {
+  position: absolute;
+  top: 22%;
+  left: 28%;
+  width: 44%;
+  display: grid;
+  grid-template-columns: 1fr max-content 1fr;
+  gap: clamp(4px, 2vw, 11px);
+  align-items: center;
+  color: #84664e;
+  font: 400 clamp(17px, 5.1vw, 26px)/1 var(--letter-serif);
+  letter-spacing: .08em;
+  text-shadow: 0 1px #fffaf2, 0 -1px #bb926c66;
+  pointer-events: none;
+}
+.opening-envelope__press::before, .opening-envelope__press::after {
+  height: 5px;
+  border-top: 1px solid #b891648c;
+  border-radius: 50% 50% 0 0;
+  box-shadow: 0 -1px #faf1dc;
+  content: '';
+}
+.opening-envelope__press::after { transform: scaleY(-1); }
 .opening-envelope__pieces {
   position: absolute;
   inset: 0;
   perspective: 980px;
 }
-.opening-envelope__liner, .opening-envelope__pocket, .opening-envelope__flap, .opening-envelope__flap-front,
+.opening-envelope__shell, .opening-envelope__pocket, .opening-envelope__flap, .opening-envelope__flap-front,
 .opening-envelope__flap-back { position: absolute; inset: 0; border-radius: 3px; }
-.opening-envelope__liner {
-  background: url('../assets/paper-grain.webp') repeat,
-    linear-gradient(180deg, #c6af92, #e0ccb0 13%, #f5e8d5 72%);
+.opening-envelope__shell {
+  overflow: hidden;
+  background: var(--cotton-grain), linear-gradient(#fff9e9, #ead5b6);
   background-blend-mode: multiply;
-  border: 1px solid #b19774;
-  box-shadow: inset 0 5px 9px -3px #65472e44, 0 13px 14px #200d0b55;
+  border: 1px solid #c7af8e;
+  box-shadow: 0 15px 19px #251a1255;
   animation: envelope-rest var(--unseal-duration) both;
+}
+.opening-envelope__liner {
+  position: absolute;
+  inset: 3px 5px 5px;
+  border-radius: 1px 1px 2px 2px;
+  background: linear-gradient(180deg, #535e4e41, transparent 24%),
+    var(--cotton-grain), linear-gradient(var(--lining-shadow), var(--lining-light) 70%);
+  background-blend-mode: normal, multiply;
+  box-shadow: inset 0 2px 5px #525d4f35;
+}
+.opening-envelope__liner::after, .opening-envelope__flap-liner::before {
+  position: absolute;
+  inset: 0;
+  background: var(--lining-pattern);
+  opacity: .58;
+  content: '';
 }
 .opening-envelope__flap {
   z-index: 1;
   transform-origin: 50% 1px;
-  transform-style: preserve-3d;
-  animation: envelope-hinge var(--unseal-duration) both;
+  animation: envelope-hinge var(--unseal-duration) ease-in-out both;
 }
-.opening-envelope__flap-front, .opening-envelope__flap-back { backface-visibility: hidden; }
 .opening-envelope__flap-front {
   background: var(--envelope-print) center / 100% 100% no-repeat;
   clip-path: var(--fold);
+  animation: envelope-flap-front var(--unseal-duration) steps(1, end) both;
 }
 .opening-envelope__flap-back {
-  transform: rotateY(180deg);
   clip-path: var(--fold);
-  background: url('../assets/paper-grain.webp') repeat,
+  background: var(--cotton-grain),
     linear-gradient(0deg, #fff9ed 25%, #faefdf 72%, #decaab);
   background-blend-mode: multiply;
+  animation: envelope-flap-back var(--unseal-duration) steps(1, end) both;
 }
-.opening-envelope__flap-back::after {
+.opening-envelope__flap-liner {
+  clip-path: var(--fold);
   position: absolute;
-  inset: 5% 3% 0;
+  inset: 3px 3.2% 11%;
+  background: var(--cotton-grain), linear-gradient(0deg, var(--lining-light) 45%, var(--lining-shadow) 100%);
+  background-blend-mode: multiply;
+}
+.opening-envelope__flap-liner::after {
+  position: absolute;
+  inset: 3% 2% 0;
   content: '';
-  background: #fcf1de99;
+  background: #faf8e59c;
   clip-path: polygon(0 0, 100% 0, 97.5% 12%, 50% 71%, 2.5% 12%, 0 0, 2% 2%, 4% 11%,
     50% 69.5%, 96% 11%, 98% 2%, 2% 2%);
 }
@@ -137,7 +207,16 @@ watch(() => props.opening, (opening) => {
   z-index: 3;
   clip-path: polygon(0 0, 2.5% 16%, 50% 73%, 97.5% 16%, 100% 0, 100% 100%, 0 100%);
   background: var(--envelope-print) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 -1px 1px #39382a55);
   animation: envelope-rest var(--unseal-duration) both;
+}
+.opening-envelope__pocket::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #f9eddaae;
+  clip-path: polygon(0 0, 2.5% 16%, 50% 73%, 97.5% 16%, 100% 0, 98% 17.3%, 50% 74.1%, 2% 17.3%);
+  content: '';
 }
 .opening-envelope__flap-front::after, .opening-envelope__pocket::after, .opening-envelope__seal-bed {
   position: absolute;
@@ -211,6 +290,14 @@ watch(() => props.opening, (opening) => {
   0%, 36.5% { transform: rotateX(0); opacity: 1; }
   52%, 76% { transform: rotateX(-166deg); opacity: 1; }
   94%, 100% { transform: translateY(32px) rotateX(-166deg); opacity: 0; }
+}
+@keyframes envelope-flap-front {
+  0% { opacity: 1; }
+  45%, 100% { opacity: 0; }
+}
+@keyframes envelope-flap-back {
+  0% { opacity: 0; }
+  45%, 100% { opacity: 1; }
 }
 @keyframes envelope-paper-window {
   /* The cutout in the printed pocket is slightly inset from the envelope's box. */

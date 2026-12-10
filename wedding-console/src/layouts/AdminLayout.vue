@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ArrowDown,
   ArrowRight,
+  Document,
   Grid,
   HomeFilled,
   Setting,
@@ -25,7 +26,7 @@ const mobileOpen = ref(false)
 /**
  * 菜单由「当前所在域」决定：
  * - 房东域（房东未选具体域）：管理能力（域管理 / 账号管理）
- * - 租户域：只保留该域内的能力（域配置 / 宾客名单）
+ * - 租户域：只保留该域内的能力（域配置 / 请柬配置 / 宾客名单）
  */
 const menu = computed(() => {
   if (auth.inLandlordScope) {
@@ -40,6 +41,7 @@ const menu = computed(() => {
   return [
     { path: '/dashboard', title: '概览', icon: HomeFilled },
     { path: '/domain/settings', title: '域配置', icon: Setting },
+    { path: '/domain/invitation', title: '请柬管理', icon: Document },
     { path: '/domain/guests', title: '宾客名单', icon: Tickets },
     { path: '/profile', title: '个人中心', icon: UserFilled }
   ]

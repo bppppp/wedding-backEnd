@@ -28,6 +28,8 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiResponse<unknown>>) => {
+    if (axios.isCancel(error)) return Promise.reject(error)
+
     const status = error.response?.status
     const message =
       error.response?.data?.message ??
@@ -50,7 +52,7 @@ http.interceptors.response.use(
       localStorage.removeItem(DOMAIN_KEY)
       window.dispatchEvent(new CustomEvent('domain:invalid'))
     }
-    ElMessage.error(message)
+    if (error.config?.responseType !== 'blob') ElMessage.error(message)
     return Promise.reject(error)
   }
 )
@@ -63,6 +65,8 @@ async function unwrap<T>(response: Promise<AxiosResponse<ApiResponse<T>>>): Prom
 
 /** 带类型的请求方法：返回已解包的 data。 */
 export const api = {
+  image: async (path: string, signal: AbortSignal) =>
+    (await http.get<Blob>(path.replace(/^\/api\//, '/'), { responseType: 'blob', signal })).data,
   get: <T>(url: string, params?: Record<string, unknown>) =>
     unwrap(http.get<ApiResponse<T>>(url, { params })),
   post: <T>(url: string, data?: unknown) => unwrap(http.post<ApiResponse<T>>(url, data)),

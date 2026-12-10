@@ -48,6 +48,13 @@ public class DomainAccessService {
         return domain;
     }
 
+    public Domain requireCurrentDomain(Account account, Long activeDomainId, long domainId) {
+        if (activeDomainId == null || activeDomainId.longValue() != domainId) {
+            throw ApiException.forbidden("只能访问当前域的数据，请先切换到该域");
+        }
+        return requireAccessible(account, domainId);
+    }
+
     public void requireLandlord(Account account) {
         if (!account.isLandlord()) {
             throw ApiException.forbidden("只有房东账号可以执行该操作");

@@ -48,6 +48,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '域配置' }
       },
       {
+        path: 'domain/invitation',
+        name: 'invitation-profiles',
+        component: () => import('@/views/InvitationProfilesView.vue'),
+        meta: { title: '请柬管理', tenantOnly: true }
+      },
+      {
+        path: 'domain/invitation/:profileId(\\d+)',
+        name: 'invitation-config',
+        component: () => import('@/views/InvitationConfigView.vue'),
+        meta: { title: '编辑请柬', tenantOnly: true }
+      },
+      {
         path: 'domain/guests',
         name: 'domain-guests',
         component: () => import('@/views/GuestListView.vue'),
