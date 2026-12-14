@@ -1,17 +1,9 @@
 <script setup lang="ts">
 import { onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { adjacentChapter, entries, imageUrl, isDomainInvitation, sectionImage, sectionText, weddingDetails } from '@/invitation'
+import { adjacentChapter, entries, imageUrl, art, sectionFlag, sectionImage, sectionText, weddingDetails } from '@/invitation'
 
 const router = useRouter()
-const base = import.meta.env.BASE_URL
-const stockCast = {
-  cat: { role: '猫猫', name: 'COCO', lines: ['喵，你也和我击个掌吧。', '这颗小爱心留给你。'] },
-  groom: { role: '新郎', name: '姜健', lines: ['这份请柬，亲手递给你。', '戒指准备好了，婚礼见。'] },
-  bride: { role: '新娘', name: '易静', lines: ['你好呀，见到你真好！', '捧花准备好了，婚礼那天见。'] },
-  dog: { role: '狗狗', name: 'JOJO', lines: ['汪！你的信送到了。', '来击个掌，婚礼见！'] },
-} as const
-
 interface Actor {
   id: string
   role: string
@@ -21,10 +13,10 @@ interface Actor {
 }
 
 const wedding = weddingDetails()
-const custom = isDomainInvitation()
+
 const background = sectionImage('cover', 'background')
 const stamp = sectionImage('cover', 'stamp')
-const actors: Actor[] = custom ? entries('characters').map(({ id, fields, poses }) => ({
+const actors: Actor[] = entries('characters').map(({ id, fields, poses }) => ({
   id,
   role: fields.role?.trim() || '',
   name: fields.name?.trim() || '',
@@ -33,10 +25,10 @@ const actors: Actor[] = custom ? entries('characters').map(({ id, fields, poses 
     { image: fields.frontImage, line: fields.frontLine },
     { image: fields.flipImage, line: fields.flipLine },
   ]).filter(pose => pose.image).map(pose => ({ image: imageUrl(pose.image), line: pose.line })),
-})).filter(actor => actor.portraits.length) : Object.entries(stockCast).map(([id, actor]) => ({
-  id, role: actor.role, name: actor.name, plate: `${base}cover/nameplates/${id}.webp`,
-  portraits: actor.lines.map((line, index) => ({ image: `${base}cover/cast/${id}-${index + 1}.webp`, line })),
-}))
+})).filter(actor => actor.portraits.length)
+const illustrated = sectionFlag('cover', 'illustrated', !background)
+const positions = ['cat', 'groom', 'bride', 'dog']
+const custom = !illustrated || actors.length !== positions.length
 const couple = ['新郎', '新娘'].map((role, index) => actors.find(actor => actor.role === role)
   ?? actors.find(actor => actor.name && actor.name === [wedding.groom, wedding.bride][index]))
   .filter((actor): actor is Actor => Boolean(actor))
@@ -45,7 +37,7 @@ const buttonText = sectionText('cover', 'button', '参加婚礼')
 const coverTitle = sectionText('cover', 'title', '我们结婚啦')
 const nextChapter = adjacentChapter('cover', 1)
 const stockLayers = 5
-const hint = ref(sectionText('cover', 'hint', background
+const hint = ref(sectionText('cover', 'hint', !illustrated
   ? (actors.length ? '点立绘打招呼，或给请柬盖个邮戳。' : '点邮戳签收这封请柬。')
   : '点立绘打招呼，拨风车送阵风，或给请柬盖个邮戳。'))
 const stage = ref<HTMLElement>()
@@ -91,7 +83,7 @@ function flip(members: Actor[]) {
     const label = actor.name || actor.role
     const line = actor.portraits[next].line?.trim()
     hint.value = pair
-      ? sectionText('cover', 'coupleLine', next === 1 ? '戒指和捧花都准备好了，等你来见证。' : '这封请柬是给你的。婚礼见！')
+      ? sectionText('cover', next === 1 ? 'coupleLine' : 'coupleReturn', next === 1 ? '戒指和捧花都准备好了，等你来见证。' : '这封请柬是给你的。婚礼见！')
       : [label, line || '婚礼见！'].filter(Boolean).join(' · ')
   }
 
@@ -196,25 +188,25 @@ onUnmounted(() => window.clearTimeout(entryTimer))
 </script>
 
 <template>
-  <main class="cover" :class="{ 'cover--custom-bg': background, 'cover--custom-cast': custom }" aria-labelledby="cover-title"
+  <main class="cover" :class="{ 'cover--custom-bg': !illustrated, 'cover--custom-cast': custom }" aria-labelledby="cover-title"
     @touchstart.passive="beginSwipe"
     @touchend.passive="finishSwipe"
     @touchcancel.passive="start = undefined"
     @wheel.passive="$event.deltaY > 28 && enter()">
     <div class="cover__paper">
-      <img class="cover__bg" :src="background || base + 'cover/bg-clean.webp'" alt="" fetchpriority="high">
+      <img class="cover__bg" :src="background || art('bg-clean')" alt="" fetchpriority="high">
       <header class="cover__heading">
         <time v-if="wedding.isoDate" class="cover__date" :datetime="wedding.isoDate">{{ wedding.dateStamp }}</time>
         <h1 id="cover-title" class="cover__title" :class="{ 'cover__title--long': coverTitle.length > 6 }">{{ coverTitle }}</h1>
       </header>
       <div ref="stage" class="cover__scene" aria-hidden="true">
-        <img v-if="!background" class="cover__cloud cover__cloud--low" :src="base + 'cover/cloud-low.webp'" alt="">
-        <img v-if="!background" class="cover__cloud cover__cloud--high" :src="base + 'cover/cloud-high.webp'" alt="">
-        <span v-if="!background" class="cover__mill">
-          <img ref="rotor" class="cover__rotor" :src="base + 'cover/windmill-rotor.webp'" alt="">
+        <img v-if="illustrated" class="cover__cloud cover__cloud--low" :src="art('cloud-low')" alt="">
+        <img v-if="illustrated" class="cover__cloud cover__cloud--high" :src="art('cloud-high')" alt="">
+        <span v-if="illustrated" class="cover__mill">
+          <img ref="rotor" class="cover__rotor" :src="art('windmill-rotor')" alt="">
         </span>
         <span class="cover__light"></span>
-        <span v-if="!background" class="cover__water">
+        <span v-if="illustrated" class="cover__water">
           <i v-for="index in 3" :key="index"></i>
         </span>
         <span class="cover__drift">
@@ -227,18 +219,18 @@ onUnmounted(() => window.clearTimeout(entryTimer))
       </div>
       <button type="button" class="cover__stamp" aria-label="点邮票，盖收信戳" :aria-disabled="entering" @click="stampInvitation()">
         <img v-if="stamp" :src="stamp" alt="">
-        <span v-else-if="background">盖个戳</span>
+        <span v-else-if="!illustrated">盖个戳</span>
       </button>
       <span v-if="stampCount" :key="stampCount" class="cover__postmark" :style="{ '--stamp-duration': stampDuration + 'ms' }">
         <strong>{{ sectionText('cover', 'stampText', '已收信') }}</strong>
         <small v-if="wedding.isoDate">{{ wedding.isoDate.slice(5).replace('-', ' · ') }}</small>
       </span>
-      <p v-if="!background && !custom" class="cover__reply">婚礼见！</p>
-      <button v-if="!background" type="button" class="cover__windmill" aria-label="点风车，送一阵风" @click="sendWind()"></button>
+      <p v-if="illustrated && !custom" class="cover__reply">{{ sectionText('cover', 'reply', '婚礼见！') }}</p>
+      <button v-if="illustrated" type="button" class="cover__windmill" aria-label="点风车，送一阵风" @click="sendWind()"></button>
       <div v-if="actors.length" class="cover__cast" :style="{ '--cast-size': Math.min(4, actors.length) }">
-      <button v-for="actor in actors" :key="actor.id" type="button" class="actor"
+      <button v-for="(actor, index) in actors" :key="actor.id" type="button" class="actor"
         :class="{ 'is-turning': turns.has(actor.id), 'is-partner': turns.get(actor.id)?.partner }"
-        :data-actor="actor.id" :data-pose="position(actor) + 1" :aria-disabled="turns.has(actor.id)"
+        :data-actor="custom ? undefined : positions[index]" :data-pose="position(actor) + 1" :aria-disabled="turns.has(actor.id)"
         :aria-label="(actor.name || actor.role || '角色') + (actor.portraits.length > 1 ? '，翻换动作' : '，打招呼')" @click="flip([actor])">
         <span class="actor__shadow" aria-hidden="true"></span>
         <span class="actor__leaf" aria-hidden="true" @animationend.self="finishTurn(actor, $event)">
@@ -394,7 +386,7 @@ onUnmounted(() => window.clearTimeout(entryTimer))
 .actor__print::after {
   position: absolute;
   inset: 0;
-  background: url('../assets/paper-grain.webp') center / 30cqw auto;
+  background: var(--paper-grain) center / 30cqw auto;
   mix-blend-mode: multiply;
   opacity: .23;
   content: '';

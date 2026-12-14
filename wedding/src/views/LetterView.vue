@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { adjacentChapter, art, chapterEnabled, cityForStamp, isDomainInvitation, sectionImage,
+import { adjacentChapter, art, chapterEnabled, cityForStamp, sectionImage,
   sectionText, weddingDetails } from '@/invitation'
 import InvitationPaper from './InvitationPaper.vue'
 import OpeningEnvelope from './OpeningEnvelope.vue'
@@ -9,6 +9,7 @@ import OpeningEnvelope from './OpeningEnvelope.vue'
 const route = useRoute()
 const back = route.name === 'egg'
 const wedding = weddingDetails()
+const secondLanguage = sectionText('back', 'secondLanguage')
 const previousChapter = adjacentChapter('letter', -1)
 const phase = ref(back || route.query.read === '1' ? 'reading' : 'sealed')
 const city = computed(() => cityForStamp(route.query.city))
@@ -37,7 +38,7 @@ onMounted(() => {
 
 <template>
   <main v-if="back" class="inv-page reading-page egg-page">
-    <RouterLink class="back" :to="readingRoute" aria-label="回看请柬">‹</RouterLink>
+    <RouterLink class="back" :to="readingRoute" aria-label="返回信纸">‹</RouterLink>
     <article class="letter-paper letter-paper--full paper egg-paper">
       <img class="egg-landscape" :src="sectionImage('back', 'illustration', art('chat-divider'))" alt="">
       <header>
@@ -46,13 +47,12 @@ onMounted(() => {
         <h1>{{ sectionText('back', 'title', '末尾彩蛋') }}</h1>
       </header>
       <div class="egg-thanks">
-        <p v-if="sectionText('back', 'secondLanguage')">{{ sectionText('back', 'secondLanguage') }}</p>
-        <p v-else-if="!isDomainInvitation()" lang="ko">와 주셔서 고마워요.</p>
+        <p v-if="secondLanguage" :lang="/[가-힣]/.test(secondLanguage) ? 'ko' : 'und'">{{ secondLanguage }}</p>
         <p>{{ sectionText('back', 'thanks', '谢谢你来。') }}</p>
         <time v-if="wedding.isoDate" :datetime="wedding.isoDate">{{ wedding.dateStamp }}</time>
       </div>
     </article>
-    <footer class="letter-controls"><RouterLink class="outline letter-end-link" :to="readingRoute">回看请柬</RouterLink></footer>
+    <footer class="letter-controls"><RouterLink class="outline letter-end-link" :to="{ name: 'cover' }">回看请柬</RouterLink></footer>
   </main>
 
   <main v-else-if="phase !== 'reading'" class="inv-page opening-page" :class="{ 'is-opening': phase === 'opening' }">

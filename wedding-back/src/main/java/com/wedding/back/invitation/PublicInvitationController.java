@@ -5,6 +5,7 @@ import com.wedding.back.common.ApiResponse;
 import com.wedding.back.domain.Domain;
 import com.wedding.back.domain.DomainRepository;
 import org.springframework.http.CacheControl;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,11 +24,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/public/invitations/{domainKey}")
 public class PublicInvitationController {
+    private static final Set<String> ART = Set.of("cloud-low.webp", "cloud-high.webp", "windmill-rotor.webp",
+            "foreground-envelope.webp", "chat-divider.webp", "bg-clean.webp", "paper-grain.webp",
+            "story-card-frame.webp", "story-flyleaf.webp", "wedding-letterpress.woff2");
     private static final Set<String> OPTIONAL_SECTIONS = Set.of("story", "post", "chat", "back");
     private static final Map<String, Set<String>> SECTION_TEXT = Map.of(
             "basics", Set.of("groomDisplayName", "brideDisplayName", "checkInTime", "ceremonyTime",
                     "timeZone", "address", "mapUrl", "arrivalNote", "pageTitle", "shareTitle", "shareDescription"),
-            "cover", Set.of("title", "button", "hint", "stampText", "stampHint", "windHint", "coupleLine"),
+            "cover", Set.of("title", "button", "hint", "stampText", "stampHint", "windHint", "coupleLine", "coupleReturn", "reply"),
             "story", Set.of("title", "hint"), "post", Set.of("title", "hint"),
             "chat", Set.of("title", "handoff"),
             "letter", Set.of("envelopeTitle", "openingHint", "imprint", "liningColor", "title", "salutation",
@@ -58,7 +62,18 @@ public class PublicInvitationController {
         Domain domain = activeDomain(domainKey);
         InvitationConfig config = project(domain, new HashSet<>());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(
-                new Published(domain.groomName(), domain.brideName(), domain.weddingDate(), domain.venue(), config)));
+                new Published(domain.groomName(), domain.brideName(), domain.weddingDate(), domain.venue(), config,
+                        "/api/public/invitations/" + domain.domainKey() + "/art/")));
+    }
+
+    @GetMapping("/art/{file}")
+    public ResponseEntity<ClassPathResource> art(@PathVariable String domainKey, @PathVariable String file) {
+        if (!ART.contains(file)) throw ApiException.notFound("素材不存在");
+        activeDomain(domainKey);
+        String type = file.endsWith(".woff2") ? "font/woff2" : "image/webp";
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(type))
+                .cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePrivate())
+                .body(new ClassPathResource("invitation-art/" + file));
     }
 
     @GetMapping("/images/{imageId}")
@@ -87,6 +102,12 @@ public class PublicInvitationController {
             if (OPTIONAL_SECTIONS.contains(section) && Boolean.FALSE.equals(values.get("enabled"))) {
                 fields.put("enabled", false);
             } else {
+                if (section.equals("cover") && values.get("illustrated") instanceof Boolean illustrated) {
+                    fields.put("illustrated", illustrated);
+                }
+                if (section.equals("basics") && values.get("showVenue") instanceof Boolean showVenue) {
+                    fields.put("showVenue", showVenue);
+                }
                 SECTION_TEXT.getOrDefault(section, Set.of()).forEach(key -> {
                     if (values.get(key) instanceof String value) fields.put(key, value);
                 });
@@ -128,5 +149,5 @@ public class PublicInvitationController {
     }
 
     public record Published(String groomName, String brideName, LocalDate weddingDate, String venue,
-                            InvitationConfig config) {}
+                            InvitationConfig config, String artBase) {}
 }

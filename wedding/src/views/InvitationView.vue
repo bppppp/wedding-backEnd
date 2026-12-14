@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { adjacentChapter, art, cityCards, cityForStamp, conversation, entries, isDomainInvitation,
+import { adjacentChapter, art, cityCards, cityForStamp, conversation, entries,
   sectionImage, sectionText, storyCards } from '@/invitation'
 import OpeningEnvelope from './OpeningEnvelope.vue'
 
@@ -16,9 +16,9 @@ const handoff = entries('replies').some(({ fields }) => fields.question?.trim() 
   ? sectionText('chat', 'handoff') : ''
 const previousChapter = adjacentChapter(chapter, -1)
 const nextChapter = adjacentChapter(chapter, 1)
-const avatar = sectionImage('chat', 'avatar', isDomainInvitation() ? '' : art('avatar'))
+const avatar = sectionImage('chat', 'avatar')
 const letterTitle = sectionText('letter', 'envelopeTitle', '给你一封信')
-const postTitle = sectionText('post', 'title', isDomainInvitation() ? '城市邮局' : '三城邮局')
+const postTitle = sectionText('post', 'title', '城市邮局')
 const story = ref(0)
 const seenStories = ref(stories.length ? [stories[0].id] : [])
 const outgoingStory = ref<number>()
@@ -305,9 +305,13 @@ watch(answered, (count, _, cleanup) => {
           <div class="message message--greeting">
             <img v-if="avatar" :src="avatar" alt=""><span v-else class="chat-initial" aria-hidden="true">❧</span>
             <div class="message__stack">
-              <p v-for="item in greetings" :key="item.id" class="message__bubble">{{ item.fields.text }}</p>
+              <p v-for="item in greetings" :key="item.id" class="message__bubble">
+                <template v-for="(line, i) in item.fields.text.split('\n')" :key="i">
+                  <br v-if="i"><span :lang="/[가-힣]/.test(line) ? 'ko' : undefined">{{ line }}</span>
+                </template>
+              </p>
               <template v-if="!greetings.length">
-                <p class="message__bubble"><span v-if="!isDomainInvitation()" lang="ko">안녕하세요!<br></span>你好呀！</p>
+                <p class="message__bubble">你好呀！</p>
                 <p class="message__bubble">想知道婚礼的什么事？</p>
               </template>
             </div>

@@ -26,7 +26,9 @@ const mapUrl = /^https?:\/\//i.test(map) ? map : ''
     </header>
     <div class="letter-body">
       <p class="letter-salutation">{{ sectionText('letter', 'salutation', '亲爱的朋友：') }}</p>
-      <p v-for="paragraph in paragraphs" :key="paragraph.id">{{ paragraph.fields.text }}</p>
+      <p v-for="paragraph in paragraphs" :key="paragraph.id">
+        <span v-for="(phrase, index) in paragraph.fields.text.split(/(?<=，)/)" :key="index">{{ phrase }}</span>
+      </p>
       <template v-if="!paragraphs.length">
         <p>诚邀你来参加我们的婚礼。</p>
         <p><span>想和你一起，</span><span>把这一天收进往后的故事里。</span></p>

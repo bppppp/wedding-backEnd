@@ -1,9 +1,3 @@
-@font-face {
-  font-family: "Wedding Letterpress";
-  src: url('/fonts/wedding-letterpress.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
 :root {
   --cotton: #f7f1e7;
   --paper: #fbf6ec;
@@ -61,7 +55,7 @@ h1, h2 { font-family: var(--serif); }
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url('../assets/paper-grain.webp') repeat;
+  background: var(--paper-grain) repeat;
   opacity: .29;
   pointer-events: none;
   content: '';
@@ -115,7 +109,7 @@ h1, h2 { font-family: var(--serif); }
   overflow-x: clip;
   padding: max(53px, calc(env(safe-area-inset-top) + 19px)) clamp(21px, 6vw, 28px)
     max(77px, calc(env(safe-area-inset-bottom) + 59px));
-  background: #f4e7d4 url('../assets/story-flyleaf.webp') center / 100% 100% no-repeat;
+  background: #f4e7d4 var(--story-flyleaf) center / 100% 100% no-repeat;
 }
 .story-page::before { content: none; }
 .story-page .back {
@@ -178,7 +172,7 @@ h1, h2 { font-family: var(--serif); }
   position: absolute;
   inset: 0;
   border: 7px solid transparent;
-  border-image: url('../assets/story-card-frame.webp') 17 stretch;
+  border-image: var(--story-card-frame) 17 stretch;
   opacity: .86;
   content: '';
   pointer-events: none;

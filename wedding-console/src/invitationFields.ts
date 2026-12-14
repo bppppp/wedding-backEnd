@@ -41,7 +41,8 @@ export const invitationSections: Section[] = [
       { key: 'background', label: '封面竖版背景', kind: 'image' }, { key: 'stamp', label: '封面邮戳', kind: 'image' },
       { key: 'hint', label: '封面提示', kind: 'textarea' }, { key: 'stampText', label: '盖戳文案' },
       { key: 'stampHint', label: '盖戳后提示' }, { key: 'windHint', label: '风车互动提示' },
-      { key: 'coupleLine', label: '双人互动文案', kind: 'textarea' }
+      { key: 'coupleLine', label: '双人互动文案', kind: 'textarea' },
+      { key: 'coupleReturn', label: '双人翻回文案', kind: 'textarea' }, { key: 'reply', label: '插画旁白' }
     ],
     lists: [{
       key: 'characters', title: '人物与宠物', entry: '角色',

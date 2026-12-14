@@ -30,7 +30,9 @@ router.beforeEach((to) => {
 router.afterEach((to) => {
   const title = sectionText('basics', 'pageTitle', '我们的婚礼')
   const section = to.name === 'egg' ? 'back' : String(to.name)
-  const chapterTitle = to.meta.title ? sectionText(section, 'title', String(to.meta.title)) : ''
+  const chapterTitle = section === 'story' || section === 'chat'
+    ? to.meta.title
+    : to.meta.title ? sectionText(section, 'title', String(to.meta.title)) : ''
   document.title = chapterTitle ? `${chapterTitle} · ${title}` : title
   const boot = document.getElementById('boot')
   if (boot && !boot.classList.contains('is-out')) {

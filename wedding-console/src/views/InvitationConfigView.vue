@@ -63,6 +63,8 @@ async function load(domainId = auth.activeDomainId) {
     for (const [key, values] of Object.entries(saved.config.sections)) {
       config.value.sections[key] = { ...config.value.sections[key], ...values }
     }
+    config.value.sections.basics.showVenue ??= true
+    config.value.sections.cover.illustrated ??= !config.value.sections.cover.background
     Object.assign(config.value.lists, saved.config.lists)
     for (const character of config.value.lists.characters) {
       character.poses ??= (['front', 'flip'] as const).flatMap((state) => {
@@ -222,6 +224,12 @@ async function save() {
         <el-form label-position="top" :disabled="readOnly || saving" :key="`${loadedDomain}:${section.key}`" @submit.prevent>
           <el-form-item v-if="section.key === 'basics'" label="配置名称" required>
             <el-input v-model="name" maxlength="80" />
+          </el-form-item>
+          <el-form-item v-if="section.key === 'basics'" label="在信纸上显示域场地">
+            <el-switch v-model="sectionValues.showVenue" />
+          </el-form-item>
+          <el-form-item v-if="section.key === 'cover'" label="启用风车插画场景与四角色站位">
+            <el-switch v-model="sectionValues.illustrated" />
           </el-form-item>
           <el-form-item v-if="section.canDisable" label="在请柬中显示此页">
             <el-switch v-model="sectionValues.enabled" aria-label="在请柬中显示此页" />

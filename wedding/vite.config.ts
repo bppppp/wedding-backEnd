@@ -3,6 +3,8 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
+  // Domain assets are served by the invitation API, including in development.
+  publicDir: false,
   plugins: [vue()],
   resolve: {
     alias: {

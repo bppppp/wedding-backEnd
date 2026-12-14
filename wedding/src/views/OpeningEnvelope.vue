@@ -10,7 +10,7 @@ const wedding = weddingDetails()
 const initials = [wedding.groom, wedding.bride].filter(Boolean).map(name => Array.from(name)[0]).join(' · ')
 const monogram = sectionText('letter', 'imprint', initials)
 const lining = sectionText('letter', 'liningColor').trim()
-const liningStyle = lining && CSS.supports('color', lining) ? {
+const liningStyle = lining && lining !== '#dce3d3' && CSS.supports('color', lining) ? {
   '--lining-light': lining,
   '--lining-shadow': `color-mix(in srgb, ${lining} 75%, #39463c)`,
 } : {}
@@ -90,7 +90,7 @@ watch(() => props.opening, (opening) => {
   --sheet-scale: .58;
   --sheet-clear: calc(-10px - var(--sheet-height, 550px) * var(--sheet-scale));
   --fold: polygon(0 0, 100% 0, 97.5% 16%, 50% 73%, 2.5% 16%);
-  --cotton-grain: url('../assets/paper-grain.webp');
+  --cotton-grain: var(--paper-grain);
   --lining-light: #dce3d3;
   --lining-shadow: #a5b29f;
   --lining-pattern: repeating-linear-gradient(48deg, #faf6e738 0 1px, transparent 1px 14px),

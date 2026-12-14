@@ -5,6 +5,7 @@ interface Item {
 }
 
 interface PublishedInvitation {
+  artBase: string
   groomName?: string
   brideName?: string
   weddingDate?: string
@@ -24,11 +25,11 @@ export interface City {
 }
 
 const apiBase = (import.meta.env.VITE_INVITATION_API_BASE || '/api').replace(/\/$/, '')
-const domainKey = new URLSearchParams(window.location.search).get('domain') ?? import.meta.env.VITE_INVITATION_DOMAIN
+const domainKey = new URLSearchParams(window.location.search).get('domain') ?? import.meta.env.VITE_INVITATION_DOMAIN ?? 'demo-wedding'
 let published: PublishedInvitation | undefined
 
 export async function loadInvitation() {
-  if (!domainKey) return
+  if (!/^[a-z0-9][a-z0-9-]{1,63}$/.test(domainKey)) throw new Error('这封请柬暂不可用')
   const response = await fetch(`${apiBase}/public/invitations/${encodeURIComponent(domainKey)}`, {
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
@@ -36,6 +37,11 @@ export async function loadInvitation() {
   if (!response.ok) throw new Error(response.status === 404 ? '这封请柬暂不可用' : '暂时无法加载请柬')
   const { data } = await response.json() as { data: PublishedInvitation }
   published = data
+  for (const key of ['paper-grain', 'story-flyleaf', 'story-card-frame']) {
+    document.documentElement.style.setProperty('--' + key, 'url("' + art(key) + '")')
+  }
+  const font = new FontFace('Wedding Letterpress', 'url("' + imageUrl(data.artBase) + 'wedding-letterpress.woff2")', { display: 'swap' })
+  document.fonts.add(font)
   const pageTitle = sectionText('basics', 'pageTitle', '我们的婚礼')
   setMetadata('og:title', sectionText('basics', 'shareTitle', pageTitle))
   setMetadata('og:description', sectionText('basics', 'shareDescription'))
@@ -67,54 +73,35 @@ export function entries(list: string) {
   return published?.config.lists[list] ?? []
 }
 
-export function isDomainInvitation() {
-  return published !== undefined
-}
-
-const originalWedding = {
-  groom: '姜健',
-  bride: '易静',
-  isoDate: '2027-06-12',
+export function sectionFlag(section: string, key: string, fallback: boolean) {
+  const value = published?.config.sections[section]?.[key]
+  return typeof value === 'boolean' ? value : fallback
 }
 
 export function weddingDetails() {
-  const isoDate = published ? published.weddingDate ?? '' : originalWedding.isoDate
+  const isoDate = published?.weddingDate ?? ''
   const [year, month, day] = isoDate.split('-')
   return {
-    groom: sectionText('basics', 'groomDisplayName', published ? published.groomName ?? '' : originalWedding.groom),
-    bride: sectionText('basics', 'brideDisplayName', published ? published.brideName ?? '' : originalWedding.bride),
+    groom: sectionText('basics', 'groomDisplayName', published?.groomName ?? ''),
+    bride: sectionText('basics', 'brideDisplayName', published?.brideName ?? ''),
     isoDate,
     date: isoDate ? `${year}年${Number(month)}月${Number(day)}日` : '',
     dateStamp: isoDate.replaceAll('-', '.'),
-    venue: published?.venue ?? '',
+    venue: sectionFlag('basics', 'showVenue', true) ? published?.venue ?? '' : '',
   }
 }
 
 export function storyCards() {
-  if (published) {
-    return entries('stories').map(({ id, fields }) => ({
-      id, image: imageUrl(fields.image), title: fields.title ?? '', text: fields.description,
-      date: fields.date ?? '', location: fields.location ?? '', alt: fields.alt || fields.title || '',
-    }))
-  }
-  return [
-    { id: 'windmill', title: '风车旁的相遇', text: '沿着河边走，风把我们留在了这一刻。' },
-    { id: 'ride', title: '一起骑向日落', text: '我们骑得很慢。' },
-    { id: 'lighthouse', title: '向着灯塔走', text: '等天色暗下来，远处就亮起一盏灯。' },
-  ].map(item => ({ ...item, image: art(item.id), date: '', location: '', alt: item.title }))
+  return entries('stories').map(({ id, fields }) => ({
+    id, image: imageUrl(fields.image), title: fields.title ?? '', text: fields.description,
+    date: fields.date ?? '', location: fields.location ?? '', alt: fields.alt || fields.title || '',
+  }))
 }
 
 export function cityCards(): City[] {
-  if (published) {
-    return entries('cities').filter(({ fields }) => fields.name?.trim()).map(({ id, fields }) => ({
-      id, image: imageUrl(fields.stamp), name: fields.name, title: fields.title ?? '', text: fields.description ?? '',
-    }))
-  }
-  return [
-    { id: 'chengdu', name: '成都', title: '一盏盖碗茶', text: '等茶淡一点，再多坐一会儿。' },
-    { id: 'nanjing', name: '南京', title: '梧桐下走一走', text: '梧桐影子落下来，路就慢了。' },
-    { id: 'liyang', name: '溧阳', title: '湖边有茶香', text: '湖风吹过茶山，满眼都是绿。' },
-  ].map(item => ({ ...item, image: art(item.id) }))
+  return entries('cities').filter(({ fields }) => fields.name?.trim()).map(({ id, fields }) => ({
+    id, image: imageUrl(fields.stamp), name: fields.name, title: fields.title ?? '', text: fields.description ?? '',
+  }))
 }
 
 export function conversation() {
@@ -148,5 +135,6 @@ export function adjacentChapter(chapter: Chapter, direction: 1 | -1) {
 }
 
 export function art(name: string) {
-  return `${import.meta.env.BASE_URL}invitation/${name}.webp`
+  if (!published) throw new Error('请柬尚未加载')
+  return imageUrl(published.artBase) + name + '.webp'
 }
